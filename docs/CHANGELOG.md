@@ -35,6 +35,8 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.4.12] - 2026-11-28
+
 Each session the framework starts is counted under its own product on the cost dashboard, also when one person works on several products.
 
 ### Migration
