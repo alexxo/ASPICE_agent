@@ -189,6 +189,9 @@ OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
 OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.product=<product name>,qf.session=<side>
 ```
 
+`qf.product` goes only in your shell profile, for your own session; a `.env`
+leaves it out (see below).
+
 Only numbers are sent: cost, tokens, model, and the session's id. No prompt,
 no answer, no file.
 
@@ -203,7 +206,10 @@ shell profile. In
 Prometheus the labels' dots become underscores: `qf_scope`, `qf_product`,
 `qf_session`.
 
-The sessions the framework starts add three labels of their own: `qf_kind`
+The sessions the framework starts add four labels of their own:
+`qf_product` (the product's repository name, else its folder's, the
+ledger's name; one a `.env` sets is replaced, since one person's files serve
+every product they work on), `qf_kind`
 (clarify, tester, coder, reviewer, describe_tests, describe_design,
 expect_cases), `qf_stage` (the stage it works for, as in
 `agent/stages.yaml`) and, for the watcher's sessions, `qf_pr` (the pull

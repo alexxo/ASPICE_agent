@@ -722,7 +722,8 @@ class Watcher:
         """A session's answer, and whether it ran out of time; a line every few
         minutes says it is still running. Its cost goes to the ledger."""
         began = time.monotonic()
-        output, timed_out = self._wait(argv, cwd, labelled(env, kind, number), number, head)
+        env = labelled(env, kind, number, self.config.root)
+        output, timed_out = self._wait(argv, cwd, env, number, head)
         answer = record_cost(
             self.settings,
             self.config.root,

@@ -41,9 +41,11 @@ folder, named to the coder (FB-78, FB-83). The coder runs the stack's checks and
 product's toolchain (QF_PATH_TO_PRODUCT_TOOLCHAIN in its .env) is first on its
 PATH, as for every command the framework runs (FB-80).
 
-Every session carries three labels for the cost dashboard, added to
-OTEL_RESOURCE_ATTRIBUTES: qf.kind (the session), qf.stage (the stage it works
-for) and, on the person's side, qf.pr (the pull request). Where the side's .env
+Every session carries four labels for the cost dashboard, added to
+OTEL_RESOURCE_ATTRIBUTES: qf.product (the product's repository name, else its
+folder's — the ledger's name; one a .env set is replaced, D88), qf.kind (the
+session), qf.stage (the stage it works for) and, on the person's side, qf.pr
+(the pull request). Where the side's .env
 sets QF_COSTS_DIR, each session also adds its row to the ledger when it ends
 (tools/write_cost_ledger_tool.py): when, the pull request or branch, stage,
 kind, the program that ran it, how long, and the tokens and cost, which a
@@ -198,12 +200,19 @@ def session_env(values: dict[str, str], drop: tuple[str, ...] = SECRETS) -> dict
     return env
 
 
-def labelled(env: dict[str, str], session: str, pr: int | None = None) -> dict[str, str]:
-    """The session's environment with its cost labels added to the telemetry's."""
-    labels = [f"qf.kind={session}", f"qf.stage={STAGES[session]}"]
+def labelled(
+    env: dict[str, str], session: str, pr: int | None = None, root: Path | None = None
+) -> dict[str, str]:
+    """The session's environment with its cost labels added to the telemetry's.
+    The product's label is the framework's, the ledger's name for it (D88): a
+    qf.product a .env or the shell set is replaced, since one person's files
+    serve every product they work on."""
+    labels = [f"qf.product={_product(root)}"] if root is not None else []
+    labels += [f"qf.kind={session}", f"qf.stage={STAGES[session]}"]
     labels += [f"qf.pr={pr}"] if pr is not None else []
-    found = env.get("OTEL_RESOURCE_ATTRIBUTES", "")
-    return {**env, "OTEL_RESOURCE_ATTRIBUTES": ",".join([found, *labels] if found else labels)}
+    found = env.get("OTEL_RESOURCE_ATTRIBUTES", "").split(",")
+    kept = [label for label in found if label and not label.startswith("qf.product=")]
+    return {**env, "OTEL_RESOURCE_ATTRIBUTES": ",".join([*kept, *labels])}
 
 
 def unwrap(output: str) -> tuple[str, dict | None]:
@@ -550,7 +559,7 @@ def start(
             raise SessionError(f"No findings file at {findings}.")
     values = read_env(config.root / AUTHOR_ENV)
     command = command_for(session, values, f"the product's {AUTHOR_ENV}")
-    env = labelled(session_env(values), session)
+    env = labelled(session_env(values), session, root=config.root)
     began = time.monotonic()
     if session == "clarify":
         result = clarify(config, task, command, env)

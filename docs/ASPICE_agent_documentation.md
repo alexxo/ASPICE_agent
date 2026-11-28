@@ -4449,7 +4449,9 @@ label together.
 - **The cost of a stage, from its first session to its last** (2026-11-19,
   Alex D24 A–D31 A). Every session counted per tab only, and the stack keeps
   15 days, shorter than a stage can run. *Chosen:* the sessions the
-  framework starts carry qf.kind, qf.stage and qf.pr (D24); each adds one
+  framework starts carry qf.kind, qf.stage and qf.pr (D24), and qf.product,
+  the product's repository name, set by the framework, never by a person's
+  *.env*, which serves every product they work on (D88 A); each adds one
   row to a ledger when it ends (D29 C), stored outside the clone where the
   person's *.env* names it, *QF_COSTS_DIR* (D30 B), its cost read from the
   session's own answer (D31 A): Claude's result object, the answer passed on

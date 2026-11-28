@@ -35,6 +35,19 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+Each session the framework starts is counted under its own product on the cost dashboard, also when one person works on several products.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+| Remove `qf.product=…,` from `OTEL_RESOURCE_ATTRIBUTES` (the framework replaces it anyway) | the product's `.env` and `~/.aspice_agent_secrets/.env` | optional |
+
+### Fixed
+
+- **A second product's sessions were counted under the first** (`tools/start_session_tool.py` *labelled*, `tools/watch_reviews_tool.py`). The dashboard's `qf.product` came from a line people wrote in `~/.aspice_agent_secrets/.env`, one file per person, so the reviewer and describe sessions of every product they work on carried one product's name. Now the framework adds `qf.product` to every session it starts — the product's repository name, else its folder's, the ledger's name — and replaces one a `.env` sets. The person's own session still takes it from their shell profile. `monitoring/COST_MONITORING_COMMON_STACK.md`, `COST_MONITORING_FOR_PRODUCT_DEVELOPERS.md` step 2; Quality doc Appendix A *The cost of a stage* (D88 A). Origin: internal (second product on one machine).
+
 ## [5.4.11] - 2026-11-24
 
 A security scan whose report proves nothing no longer passes as clean: a log with no run, a run without a list of results, and a "found something" exit with no result are scans that did not run.

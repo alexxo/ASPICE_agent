@@ -47,12 +47,14 @@ OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
 OTEL_METRIC_EXPORT_INTERVAL=10000
 OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
-OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.product=<product name>,qf.session=developer
+OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.session=developer
 QF_COSTS_DIR=<data folder>/costs
 ```
 
 and the same lines to `~/.aspice_agent_secrets/.env`, with
-`qf.session=watcher`. Each Claude command line in the two files needs
+`qf.session=watcher`. No `qf.product` here: the framework labels each
+session it starts with its product's repository name itself, so the watcher's
+file serves every product you work on. Each Claude command line in the two files needs
 `--output-format json` (QUICKSTART step 8): without it a session's ledger row
 has no cost. Restart the watcher: it reads its `.env` when it starts.
 
