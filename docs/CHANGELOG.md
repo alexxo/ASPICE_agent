@@ -35,6 +35,8 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.5.0] - 2026-11-28
+
 Your own orchestrator session starts fresh after each merged pull request, through a launcher, and carries its product's label on the cost dashboard.
 
 ### Migration
