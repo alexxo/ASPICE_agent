@@ -444,16 +444,38 @@ review more independent: one model tends to miss what the same model missed.
 
 ### Step 9 — Hand over to the ASPICE Agent
 
-The person restarts the agent in the product folder, so it loads the Archify
-skill. Then they say:
+The person starts the orchestrator, their own session, through the
+framework's launcher in the product folder, so it loads the Archify skill.
+First they add its line to the product's `.env` — with Claude:
 
-> Follow `.framework/agent/run_aspice_agent.md`.
+```sh
+# <product>/.env
+QF_COMMAND_TO_START_ORCHESTRATOR_SESSION=claude {prompt}
+```
+
+(with another LLM, its interactive command with `{prompt}`). Then they quit
+the agent and start the launcher, in the product folder (`python3` where
+that is the machine's name, step 2):
+
+```sh
+python .framework/tools/run_orchestrator_session_tool.py --root .
+```
+
+The launcher asks the session to follow `.framework/agent/run_aspice_agent.md`
+and labels it with the product for the cost dashboard (step 10). After each
+merged pull request the agent asks for a fresh session: a notification
+appears, the session ends, and the window shows *PR #n merged. A fresh session
+starts in 15 s. Press any key to stay.* The fresh session reads the feature
+document first and goes on where the last one stopped; a key keeps the ended
+session for the agent's own resume (`claude --resume`) and starts none. A
+session the person ends themselves stops the launcher.
 
 From here the ASPICE Agent leads, stage by stage, starting with the customer's
 wishes. Tell the person how the work runs from now on:
 
-- **developer** opens the agent in the product folder and asks it to follow
-  `run_aspice_agent.md`.
+- **developer** starts the launcher in the product folder (above): a short
+  session per pull request costs less than one kept for days, since every turn
+  reads the whole conversation again.
 - **reviewer-bot**: the reviewer agent posts its reviews from this account,
   in a session of its own, never the developer's. Once a working day, the
   developer starts the watcher in a second terminal in the product folder

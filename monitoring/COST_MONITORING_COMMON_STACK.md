@@ -69,7 +69,7 @@ a stage, an LLM, a model family, a token type. At the top, **Scope** and
 
 ## One-time setup
 
-Each computer that runs sessions gets its own stack. The commands use three
+Each computer that runs sessions gets its own stack. The commands use two
 placeholders:
 
 - `<data folder>`: where the numbers are kept, outside the container, e.g.
@@ -78,9 +78,6 @@ placeholders:
 - `<product>`: the product's folder, which holds `.framework`. A framework
   maintainer mounts the dashboard from the framework's repository instead:
   their guide names the two lines that change.
-- `<product name>`: the product's repository name, e.g.
-  `Team_repo_wp_publisher`: the cost ledger names the product by it, so the
-  Product filter picks the same product in every section.
 
 On macOS with Colima, both folders must be inside your home folder: Colima
 shares only that one with containers. A folder elsewhere (e.g. `/tmp`) is
@@ -177,7 +174,10 @@ the folder is inside your home folder.
 ## The numbers and their labels
 
 Seven settings make Claude Code send its numbers. `OTEL_RESOURCE_ATTRIBUTES`
-names who sends them: the three `qf.` labels the dashboard filters by.
+names who sends them: `qf.scope` and `qf.session`, two of the labels the
+dashboard filters by. The third, `qf.product`, is the product's repository
+name, e.g. `Team_repo_wp_publisher`, the name the cost ledger uses, so the
+Product filter picks the same product in every section.
 
 ```
 CLAUDE_CODE_ENABLE_TELEMETRY=1
@@ -186,11 +186,12 @@ OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
 OTEL_METRIC_EXPORT_INTERVAL=10000
 OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
-OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.product=<product name>,qf.session=<side>
+OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.session=<side>
 ```
 
-`qf.product` goes only in your shell profile, for your own session; a `.env`
-leaves it out (see below).
+No file sets `qf.product`, the product's label: the framework adds it to
+every product session, your own through the orchestrator's launcher
+(QUICKSTART step 9), so one person's files serve all their products.
 
 Only numbers are sent: cost, tokens, model, and the session's id. No prompt,
 no answer, no file.
@@ -208,8 +209,7 @@ Prometheus the labels' dots become underscores: `qf_scope`, `qf_product`,
 
 The sessions the framework starts add four labels of their own:
 `qf_product` (the product's repository name, else its folder's, the
-ledger's name; one a `.env` sets is replaced, since one person's files serve
-every product they work on), `qf_kind`
+ledger's name; one a `.env` or a profile sets is replaced), `qf_kind`
 (clarify, tester, coder, reviewer, describe_tests, describe_design,
 expect_cases), `qf_stage` (the stage it works for, as in
 `agent/stages.yaml`) and, for the watcher's sessions, `qf_pr` (the pull

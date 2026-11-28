@@ -2452,6 +2452,7 @@ and format).
 | *tools/post_review_tool.py* | The reviewer agent's review of the current head, with the checklist in its fixed form: the items the pull request asks for, logging only with code, and the review record (*--record*, *review.v1*) |
 | *tools/post_checkpoint_review_tool.py* | The checkpoint-4 review in plain words, posted by CI on a pull request a person must review, after the verification report: the results requirement by requirement, or the questions of what is wanted, each with a pair of boxes; rewritten only when the head or the items change (§ 5 stage 9, rule 14) |
 | *tools/watch_reviews_tool.py* | The watcher the person starts once a working day with the reviewer agent's token: a fresh reviewer session for every new head that waits for it, each once, started with the commands of *~/.aspice_agent_secrets/.env*; a stopped review shown as a banner (§ 5 stage 9, rule 1) |
+| *tools/run_orchestrator_session_tool.py* | The orchestrator's launcher: the person's own session from the product's *.env* line, labelled with the product, ended and started fresh after each merged pull request once the feature document is current (STATE_DOCUMENT_NOT_UPDATED) |
 | *tools/start_session_tool.py* | The one launcher of the independent sessions: the command from its side's *.env* (its own, else the side's), the session's folder holding only what its role may read, and from the tester's copy only what the tester may write brought back (*Independent sessions*) |
 | *agent/write_unit_tests_prompt.md*, *agent/write_unit_code_prompt.md* | The prompts of the tester's and the coder's sessions, one component at a time (stages 5 and 6) |
 | *gates/sup/verify_framework_integrity_gate.py* | Always-on, from the quality assurance stage: the framework a pinned submodule, unchanged, at a released commit |
@@ -4450,8 +4451,9 @@ label together.
   Alex D24 A–D31 A). Every session counted per tab only, and the stack keeps
   15 days, shorter than a stage can run. *Chosen:* the sessions the
   framework starts carry qf.kind, qf.stage and qf.pr (D24), and qf.product,
-  the product's repository name, set by the framework, never by a person's
-  *.env*, which serves every product they work on (D88 A); each adds one
+  the product's repository name, set by the framework — the orchestrator's
+  by its launcher — never by a person's *.env* or profile, which serve every
+  product they work on (D88 A); each adds one
   row to a ledger when it ends (D29 C), stored outside the clone where the
   person's *.env* names it, *QF_COSTS_DIR* (D30 B), its cost read from the
   session's own answer (D31 A): Claude's result object, the answer passed on
@@ -4516,6 +4518,25 @@ label together.
   *Not taken:* the person's user settings (their *env* reaches the sessions
   the framework starts after their *.env*, and would label each one as the
   person's); managed settings (one per computer, an administrator's file).
+- **A fresh orchestrator session after each merged pull request** (2026-11-28,
+  Alex D71 B, D72 A, D90 A). In the pilot 98 % of the tokens were the
+  conversation read again on every turn, and the orchestrator, kept for days
+  across many pull requests, was 72 % of the recorded cost. *Chosen:* the
+  person starts the orchestrator through *tools/run_orchestrator_session_tool.py*,
+  whose command the product's *.env* names
+  (*QF_COMMAND_TO_START_ORCHESTRATOR_SESSION*); after each merge the agent's
+  last action asks for a fresh session, which writes *.qf/sessions/restart*
+  only when the pull request is merged into the branch and the feature
+  document is newer than the merge (STATE_DOCUMENT_NOT_UPDATED), so the next
+  session starts where it says. The launcher gives the session 20 s to
+  finish its answer, notifies, ends it with the stop signal — which keeps its
+  transcript, so the agent's own resume still works (tried on Claude Code
+  2.1.326) — and only then offers 15 s to stay: while the session runs it
+  owns the terminal. Restart only after a merge (D72 A), not on a context
+  size. The launcher also gives the session its product's label (D88 A).
+  *Not taken:* a notification only, the person typing */exit* (D71 A);
+  a restart on context size; ending the session before the feature document
+  is current.
 
 ### A.2 Diagram and requirements stages — stages 1 and 2
 

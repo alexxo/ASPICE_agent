@@ -24,7 +24,6 @@ the group commands of your distribution.
 | `<developer user>` | the second user, who runs the product's agent and watcher | `developer` |
 | `<framework repo>` | your clone of the framework's repository | `~/work/ASPICE_agent` |
 | `<product>` | the product's folder, owned by `<developer user>` | `~/work/my_product` |
-| `<product name>` | the product's repository name | `Team_repo_my_product` |
 | `<owner>` | the GitHub owner whose reviewer token the watcher uses (QUICKSTART step 9) | `my-org` |
 | `<data folder>` | the stack's data, inside `<maintainer>`'s home, writable by both users | `~/qf-monitoring` |
 

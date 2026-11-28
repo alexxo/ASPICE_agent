@@ -35,6 +35,21 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+Your own orchestrator session starts fresh after each merged pull request, through a launcher, and carries its product's label on the cost dashboard.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+| Add `QF_COMMAND_TO_START_ORCHESTRATOR_SESSION=claude {prompt}` (another LLM: its interactive command with `{prompt}`) | the product's `.env` | required to use the launcher |
+| Start the orchestrator with `python .framework/tools/run_orchestrator_session_tool.py --root .` instead of starting the agent by hand; a script that starts it calls this line | the product folder, or your start script | required to use the launcher |
+| Remove `qf.product=…,` from `OTEL_RESOURCE_ATTRIBUTES` (the launcher replaces it anyway) | your shell profile | optional |
+
+### Added
+
+- **A fresh orchestrator session after each merged pull request** (`tools/run_orchestrator_session_tool.py`). The person's own session, kept for days, read its whole conversation again on every turn: 98 % of the pilot's tokens, 72 % of its recorded cost. The launcher runs the session from the product's `.env` line, asked to follow `agent/run_aspice_agent.md`. After each merge the agent's last action is `--request-restart --pull-request <n>`, which writes `.qf/sessions/restart` only when the pull request is merged into the branch and the feature document is newer than the merge (STATE_DOCUMENT_NOT_UPDATED otherwise). The launcher then gives the session 20 s to finish, notifies, ends it with the stop signal — its transcript kept, so the agent's own resume still works — and starts a fresh one after 15 s unless a key is pressed. A session the person ends stops the launcher. The session carries `qf.product`, the product's repository name, whatever the profile says. `agent/run_aspice_agent.md` step 6 *A fresh session after each merge* and checkpoint exit 0; QUICKSTART step 9; `monitoring/COST_MONITORING_COMMON_STACK.md`, `COST_MONITORING_FOR_PRODUCT_DEVELOPERS.md`, `COST_MONITORING_FOR_FRAMEWORK_MAINTAINERS.md` (no file sets `qf.product` any more); Quality doc tool table, Appendix A *A fresh orchestrator session after each merged pull request* (D71 B, D72 A, D88 A, D90 A). Origin: internal (wp_publisher pilot costs).
+
 ## [5.4.12] - 2026-11-28
 
 Each session the framework starts is counted under its own product on the cost dashboard, also when one person works on several products.

@@ -17,7 +17,7 @@ One user of your computer runs everything: you, signed in as yourself.
 
 | What | Runs | Reads its settings from |
 |---|---|---|
-| Your session with the agent, the orchestrator | in a terminal, in the product's folder | your shell profile (its numbers), `<product>/.claude/settings.local.json` (its status line), the product's `.env` (the ledger) |
+| Your session with the agent, the orchestrator | started by its launcher (QUICKSTART step 9), in the product's folder | your shell profile (its numbers), `<product>/.claude/settings.local.json` (its status line), the product's `.env` (the ledger) |
 | The sessions the agent starts: clarify, tester, coder | started by the agent | the product's `.env` |
 | The review watcher and its sessions: reviewer, describe | in a second terminal, in the product's folder | `~/.aspice_agent_secrets/.env`, in the home folder of the user who starts it |
 
@@ -28,8 +28,8 @@ it does not matter which terminal you start from, and a restart keeps it.
 
 ## Setup
 
-The placeholders are those of the common stack: `<data folder>`, `<product>`
-and `<product name>`.
+The placeholders are those of the common stack: `<data folder>` and
+`<product>`.
 
 ### 1. Build the stack
 
@@ -52,9 +52,9 @@ QF_COSTS_DIR=<data folder>/costs
 ```
 
 and the same lines to `~/.aspice_agent_secrets/.env`, with
-`qf.session=watcher`. No `qf.product` here: the framework labels each
-session it starts with its product's repository name itself, so the watcher's
-file serves every product you work on. Each Claude command line in the two files needs
+`qf.session=watcher`. No `qf.product` here: the framework labels every
+session with its product's repository name itself, so one file serves every
+product you work on. Each Claude command line in the two files needs
 `--output-format json` (QUICKSTART step 8): without it a session's ledger row
 has no cost. Restart the watcher: it reads its `.env` when it starts.
 
@@ -74,7 +74,7 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
 export OTEL_METRIC_EXPORT_INTERVAL=10000
 export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
-export OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.product=<product name>,qf.session=developer
+export OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.session=developer
 ```
 
 On Windows, the same lines in your PowerShell profile (`notepad $PROFILE`):
@@ -87,10 +87,12 @@ $env:OTEL_EXPORTER_OTLP_PROTOCOL = "grpc"
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4317"
 $env:OTEL_METRIC_EXPORT_INTERVAL = "10000"
 $env:OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE = "cumulative"
-$env:OTEL_RESOURCE_ATTRIBUTES = "qf.scope=product,qf.product=<product name>,qf.session=developer"
+$env:OTEL_RESOURCE_ATTRIBUTES = "qf.scope=product,qf.session=developer"
 ```
 
-The sessions the framework starts inherit these values, but each takes its
+No `qf.product` here either: the launcher you start the orchestrator with
+(QUICKSTART step 9) adds the product's repository name, so one profile serves
+every product you work on. The sessions the framework starts inherit these values, but each takes its
 own from its `.env` (step 2), so they keep their labels. Not
 `~/.claude/settings.json`: its `env` would reach those sessions too, after
 their `.env`, and count every one of them as yours.

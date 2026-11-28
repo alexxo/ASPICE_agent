@@ -241,6 +241,21 @@ as an issue labelled *non-conformance* whose block names the pull request
 *qf.yaml urgent_approvers*, not its author, with a choice commented on it
 (accept: comment `/accept-delivery`; not accepted: comment why). A revert does not clear it on its own.
 
+**A fresh session after each merge.** Once a pull request of yours is merged
+and the main branch's CI run is green — or the checkpoint tool exited 0 —
+switch to the main branch and pull, update the feature document (step 5: the
+tasks done, the next step), and as your **last action** ask for a fresh
+session:
+
+`python <framework>/tools/run_orchestrator_session_tool.py --request-restart --pull-request <n> --root <product>`
+
+Exit 0: end your answer with one line, *PR #<n> merged; a fresh session takes
+over from the feature document*, and do nothing more — the person's launcher
+ends this session and starts a new one, which reads that document first.
+Exit 1 (STATE_DOCUMENT_NOT_UPDATED): update the document it names, then ask
+again. Exit 2: the pull request is not merged into your branch; switch and
+pull first.
+
 **Stage 9, the delivery desk.** Stages 4 to 8 deliver in four pull
 requests: the detailed design (stage 4); the unit tests with the code that
 makes them pass (stages 5 and 6 together — stage 5 alone would leave failing
@@ -382,7 +397,8 @@ wait for it to end — never ask them to paste or confirm anything here.
 - **exit 0** — the architect approved the head and the crossing sign said
   *Ready to merge*: the tool merged it with a merge commit, the record of the
   checkpoint. Switch to the main branch and pull (`git switch main && git pull
-  --ff-only`); go back to step 3. At checkpoint 5 the tool waits for the
+  --ff-only`), update the feature document and ask for a fresh session (step
+  6, *A fresh session after each merge*); the fresh session goes back to step 3. At checkpoint 5 the tool waits for the
   GitHub Release the release workflow publishes, and opens it.
 - **exit 4** — changes requested: the printed reason is the finding. Fix the
   work on the same branch, push, and run the tool again. At checkpoint 2, if
