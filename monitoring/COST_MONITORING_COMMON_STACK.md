@@ -191,7 +191,10 @@ OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.session=<side>
 
 No file sets `qf.product`, the product's label: the framework adds it to
 every product session, your own through the orchestrator's launcher
-(QUICKSTART step 9), so one person's files serve all their products.
+(QUICKSTART step 9), so one person's files serve all their products. Your
+shell profile sets `qf.product=started-by-hand`, which the framework
+replaces: only a session started outside the launcher keeps it, and the
+dashboard shows it as *started-by-hand*.
 
 Only numbers are sent: cost, tokens, model, and the session's id. No prompt,
 no answer, no file.

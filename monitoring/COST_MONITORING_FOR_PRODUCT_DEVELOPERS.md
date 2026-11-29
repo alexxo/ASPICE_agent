@@ -74,7 +74,7 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
 export OTEL_METRIC_EXPORT_INTERVAL=10000
 export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
-export OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.session=developer
+export OTEL_RESOURCE_ATTRIBUTES=qf.scope=product,qf.session=developer,qf.product=started-by-hand
 ```
 
 On Windows, the same lines in your PowerShell profile (`notepad $PROFILE`):
@@ -87,12 +87,14 @@ $env:OTEL_EXPORTER_OTLP_PROTOCOL = "grpc"
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4317"
 $env:OTEL_METRIC_EXPORT_INTERVAL = "10000"
 $env:OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE = "cumulative"
-$env:OTEL_RESOURCE_ATTRIBUTES = "qf.scope=product,qf.session=developer"
+$env:OTEL_RESOURCE_ATTRIBUTES = "qf.scope=product,qf.session=developer,qf.product=started-by-hand"
 ```
 
-No `qf.product` here either: the launcher you start the orchestrator with
-(QUICKSTART step 9) adds the product's repository name, so one profile serves
-every product you work on. The sessions the framework starts inherit these values, but each takes its
+`qf.product=started-by-hand` is not a product: the launcher you start the
+orchestrator with (QUICKSTART step 9) replaces it with the product's
+repository name, so one profile serves every product you work on. A session
+you start by hand, outside the launcher, keeps it: the dashboard shows it as
+*started-by-hand*, a cost no product carries. The sessions the framework starts inherit these values, but each takes its
 own from its `.env` (step 2), so they keep their labels. Not
 `~/.claude/settings.json`: its `env` would reach those sessions too, after
 their `.env`, and count every one of them as yours.

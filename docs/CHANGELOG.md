@@ -35,6 +35,23 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+A session started by hand, outside the launcher, shows as one on the cost dashboard.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | optional |
+| End `OTEL_RESOURCE_ATTRIBUTES` with `,qf.product=started-by-hand` (instead of a product's name or none) | your shell profile | optional |
+
+### Changed
+
+- **A session started by hand shows as one on the cost dashboard** (D92 A).
+  The developer's shell profile sets `qf.product=started-by-hand`; the
+  launcher and the watcher replace it with the product's repository name, so
+  only a session started outside the launcher keeps it, a cost no product
+  carries.
+
 ## [5.5.0] - 2026-11-28
 
 Your own orchestrator session starts fresh after each merged pull request, through a launcher, and carries its product's label on the cost dashboard.

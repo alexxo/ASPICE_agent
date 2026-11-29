@@ -95,10 +95,11 @@ def test_a_session_carries_its_kind_stage_and_pull_request_for_the_cost_dashboar
     )
 
 
-def test_a_session_is_labelled_with_its_own_product_whatever_a_env_file_says(tmp_path):
+@pytest.mark.parametrize("found", ["wp_publisher", "started-by-hand"])
+def test_a_session_is_labelled_with_its_own_product_whatever_a_env_file_says(tmp_path, found):
     product = tmp_path / "Create_00_Input_excel"
     product.mkdir()
-    attributes = "qf.scope=product,qf.product=wp_publisher,qf.session=watcher"
+    attributes = f"qf.scope=product,qf.product={found},qf.session=watcher"
     tab = {"OTEL_RESOURCE_ATTRIBUTES": attributes}
     assert labelled(tab, "reviewer", 7, product)["OTEL_RESOURCE_ATTRIBUTES"] == (
         "qf.scope=product,qf.session=watcher,qf.product=Create_00_Input_excel,"

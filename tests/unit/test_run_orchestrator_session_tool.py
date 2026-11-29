@@ -164,9 +164,10 @@ def test_a_session_the_person_ends_stops_the_launcher(tmp_path):
     assert code == 0 and len(started) == 1 and notes == []
 
 
-def test_the_session_carries_its_own_product_label_whatever_the_profile_says(tmp_path):
+@pytest.mark.parametrize("found", ["wp_publisher", "started-by-hand"])
+def test_the_session_carries_its_own_product_label_whatever_the_profile_says(tmp_path, found):
     root = _product(tmp_path)
-    profile = {"OTEL_RESOURCE_ATTRIBUTES": "qf.scope=product,qf.product=wp_publisher"}
+    profile = {"OTEL_RESOURCE_ATTRIBUTES": f"qf.scope=product,qf.product={found}"}
     _, started, _, _ = _launch(root, [FakeSession(root, asks=False)], keys=[], env=profile)
     assert started[0][2]["OTEL_RESOURCE_ATTRIBUTES"] == (
         "qf.scope=product,qf.product=Create_00_Input_excel"

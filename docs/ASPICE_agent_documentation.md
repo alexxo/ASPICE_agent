@@ -4453,7 +4453,9 @@ label together.
   framework starts carry qf.kind, qf.stage and qf.pr (D24), and qf.product,
   the product's repository name, set by the framework — the orchestrator's
   by its launcher — never by a person's *.env* or profile, which serve every
-  product they work on (D88 A); each adds one
+  product they work on (D88 A); the profile sets
+  *qf.product=started-by-hand*, which the framework replaces, so a session
+  started outside the launcher shows as one (D92 A); each adds one
   row to a ledger when it ends (D29 C), stored outside the clone where the
   person's *.env* names it, *QF_COSTS_DIR* (D30 B), its cost read from the
   session's own answer (D31 A): Claude's result object, the answer passed on
