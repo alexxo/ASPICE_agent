@@ -35,6 +35,8 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.5.1] - 2026-11-29
+
 A session started by hand, outside the launcher, shows as one on the cost dashboard.
 
 ### Migration
