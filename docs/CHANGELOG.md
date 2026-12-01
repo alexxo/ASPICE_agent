@@ -35,6 +35,8 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.5.2] - 2026-12-01
+
 Nine findings of the product teams fixed: unreadable wishes, Archify receipts, YAML quoting, vitest results, test_files from the root, dependencies in the red run, sessions that cannot list folders, and checkpoint merges before the checks ended.
 
 ### Migration
