@@ -1197,7 +1197,7 @@ chosen or not needed — that *write_stack_table_tool* prints from it.
 |---|---|---|---|
 | *language* | What the code is written in | no | — |
 | *runtime* | What the code runs on | yes | — |
-| *package_manager* | What the code installs its dependencies with | yes | — |
+| *package_manager* | What the code installs its dependencies with; with *run*, the command that installs them into a fresh checkout (e.g. `npm ci`), when a suite runs a tool it installs | yes | — |
 | *frameworks* | What the code is built on | yes | — |
 | *libraries* | The libraries the code uses, one row each | yes | — |
 | *data_stores* | Where the product keeps its data | yes | — |
@@ -2361,7 +2361,7 @@ and format).
 | *agent/load_skills_tool.py* | The slot's plugin plus the stage's framework skills |
 | *agent/run_gates_tool.py* | Runs the stage's gates and collects their findings, in the order asked for: the gates that run the product's commands one at a time first, the others in parallel; a gate whose result the caller keeps is not run again |
 | *agent/count_retries_tool.py* | Counts attempts: 3 retries in a row, then the architect; a pass starts a new round |
-| *agent/record_checkpoint_tool.py* | Waits for the architect's decision at checkpoint 1, 2, 3 or 5 on the pull request from *checkpoint/&lt;n&gt;*, and merges its approved head with a merge commit once the crossing sign is ready — the record of the checkpoint; prints the reason of a request for changes; at checkpoint 5 opens the published GitHub Release |
+| *agent/record_checkpoint_tool.py* | Waits for the architect's decision at checkpoint 1, 2, 3 or 5 on the pull request from *checkpoint/&lt;n&gt;*, and merges its approved head with a merge commit once the crossing sign is ready and no check on the head is still running — the record of the checkpoint; prints the reason of a request for changes; at checkpoint 5 opens the published GitHub Release |
 | *agent/record_stage_done_tool.py* | Writes the stage done record as *stage_done.v1*, for a stage without a closing checkpoint once its gates pass; for a stage built from the requirements (stages 3 to 7), again after requirements changed, naming them |
 | *agent/render_diagram_review_tool.py* | Renders the diagrams' review page for checkpoint 1 from the committed files: each diagram's pictures with its rules and wish links, what changed since the previous approval marked; the diagram contract gate renders it again to compare, and record_checkpoint_tool merges no approval of a page the files no longer render |
 | *agent/render_decisions_tool.py* | Renders the decisions page from the decision records, in the one layout, nothing folded: waiting for the person, answered by them, decided by the agent (each with a *Change this* link), recorded with the architecture; prints the person's decision as the card and records their answer; the decision records gate renders it again to compare |
@@ -3102,7 +3102,9 @@ the product's own commands.
 
 1. **Where code and tests live.** *qf.v1 code_dir* is the one directory the
    gates search for *@unit* markers; the unit suite's *test_files* in the
-   verification plan (globs, e.g. *\*\*/\*Test.java*) tells a test from code. The folder layout is item 6.
+   verification plan (globs relative to *code_dir*, e.g. *\*\*/\*Test.java*;
+   one starting with *code_dir* is reported, TEST_FILES_FROM_ROOT) tells a test
+   from code. The folder layout is item 6.
 2. **Test first, proven by an independent tester and a red run.** TDD's own
    proof that a test bites is the red step: the test fails while the code is
    missing. Two plugins work in turn, one component at a time, as two stages:

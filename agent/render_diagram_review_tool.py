@@ -39,6 +39,7 @@ from pathlib import Path
 if __package__ in (None, ""):  # run as a script: make the framework's packages importable
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from adapters.read_archify_diagram_adapter import diagram_specs  # noqa: E402
 from agent.render_review_tool import STYLE as TABLES  # noqa: E402
 from agent.render_review_tool import _git, _section  # noqa: E402
 from tools.emit_findings_tool import Finding  # noqa: E402
@@ -123,7 +124,7 @@ def render(config: ProductConfig) -> str:
 def diagram_review_findings(config: ProductConfig) -> list[Finding]:
     """The page missing, or different from a fresh render while it awaits approval."""
     folder = config.diagrams_dir
-    if not (folder.is_dir() and any(folder.glob("*.json"))):
+    if not diagram_specs(folder):
         return []  # nothing drawn yet
     page = diagram_review_page(config)
     shown = config.relative(page)
@@ -172,7 +173,7 @@ def _model(config: ProductConfig) -> dict[str, dict]:
             },
         )
 
-    for spec in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+    for spec in diagram_specs(folder):
         diagram(spec.name.split(".")[0])["pictures"][spec.with_suffix(".html").name] = sha256(spec)
     for path in sorted(folder.glob("*.invariants.yaml")) if folder.is_dir() else []:
         data = _read(path, "invariants")

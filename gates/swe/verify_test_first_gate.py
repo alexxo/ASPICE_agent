@@ -7,7 +7,9 @@ existing code — it may only add stubs (decision 10); no unit's code is
 committed before its test; and every test, at the last test-only commit that
 added or changed it, must fail or error there, never pass: that commit is
 checked out on its own and its unit suite run, which must write its results
-(the red run, decisions 2 and 15). A test fixed on a retry is judged as fixed;
+(the red run, decisions 2 and 15); the stack's package_manager row's run
+installs the dependencies into that checkout first, when it names one (FB-14).
+A test fixed on a retry is judged as fixed;
 a weakened one as weakened. The gate judges tests, not files: a commit that
 adds or changes one test of a built unit's file judges that test alone, since
 the file's other tests pass on the code they already have. A test is found in
@@ -81,7 +83,12 @@ from tools.read_unit_markers_tool import (  # noqa: E402
     scan_sources,
 )
 from tools.run_gate_command_tool import run_gate_command  # noqa: E402
-from tools.run_stack_commands_tool import kept_run, read_stack, run_command  # noqa: E402
+from tools.run_stack_commands_tool import (  # noqa: E402
+    install,
+    kept_run,
+    read_stack,
+    run_command,
+)
 
 GATE = "verify_test_first_gate"
 
@@ -574,6 +581,9 @@ def _red_run(config: ProductConfig, stack: dict, commit: Commit, kind) -> tuple:
             capture_output=True,
             check=True,
         )
+        failed = install(config, stack, tree)  # a fresh checkout has no dependencies (FB-14)
+        if failed is not None:
+            return failed, tests
         entry = stack["suites"]["unit"]
         run = run_command(config, "suites", "unit", entry, cwd=tree, key=key)
         return run, tests

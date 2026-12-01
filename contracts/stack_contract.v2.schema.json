@@ -81,7 +81,7 @@
         },
         "purpose": { "type": "string", "minLength": 1 },
         "run": {
-          "description": "The command the framework runs: a check (lint, format, static_analysis) passes with zero errors; a scanner writes its findings to results.",
+          "description": "The command the framework runs: a check (lint, format, static_analysis) passes with zero errors; a scanner writes its findings to results; the package_manager installs the dependencies into a fresh checkout (e.g. npm ci), which verify_test_first_gate does before each red run.",
           "type": "string",
           "minLength": 1
         },

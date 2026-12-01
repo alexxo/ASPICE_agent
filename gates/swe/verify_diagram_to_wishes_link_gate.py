@@ -8,7 +8,9 @@ becomes a constraint requirement at SWE.1. A behaviour wish is also realised by
 an element of a sequence diagram, so every feature reaches the software level;
 while there is no sequence diagram, check_diagram_contract_gate reports it
 instead. Elements of a diagram the adapter
-cannot read are not checked here; check_diagram_contract_gate reports it.
+cannot read are not checked here; check_diagram_contract_gate reports it. A
+wish block that cannot be read is reported (UNREADABLE_BLOCK), never skipped:
+a wish the gate cannot see would pass unchecked (FB-1).
 
     python gates/swe/verify_diagram_to_wishes_link_gate.py [--root PRODUCT]
 """
@@ -39,10 +41,9 @@ GATE = "verify_diagram_to_wishes_link_gate"
 
 
 def check(config: ProductConfig) -> list[Finding]:
-    findings: list[Finding] = []
-    wishes = _wishes(config)
     wishes_file = config.relative(config.wishes_file)
-    if not wishes:
+    wishes, findings = _wishes(config, wishes_file)
+    if not wishes and not findings:
         findings.append(
             Finding(
                 "NO_WISHES",
@@ -91,15 +92,27 @@ def check(config: ProductConfig) -> list[Finding]:
     return findings
 
 
-def _wishes(config: ProductConfig) -> dict[str, tuple[str, int]]:
-    """Wish ID -> (kind, line), from the readable wish blocks."""
+def _wishes(config: ProductConfig, shown: str) -> tuple[dict[str, tuple[str, int]], list[Finding]]:
+    """Wish ID -> (kind, line) from the wish blocks, and a finding per block
+    that cannot be read."""
     if not config.wishes_file.is_file():
-        return {}
-    wishes = {}
+        return {}, []
+    wishes, findings = {}, []
     for block in read_yaml_blocks(config.wishes_file, "wish"):
         if isinstance(block.data, dict) and isinstance(block.data.get("id"), str):
             wishes[block.data["id"]] = (block.data.get("kind", "behaviour"), block.line)
-    return wishes
+            continue
+        problem = block.error or "a wish block must be a mapping with an id"
+        findings.append(
+            Finding(
+                "UNREADABLE_BLOCK",
+                shown,
+                block.line,
+                f"This wish cannot be read ({problem}), so no gate checks it; quote a "
+                "text value that contains ': ' or starts with a quote.",
+            )
+        )
+    return wishes, findings
 
 
 def _links(config, path, diagram_id, elements, wishes, realised) -> list[Finding]:

@@ -130,7 +130,7 @@ WIDTH = 72
 TIMEOUT = 20 * 60  # seconds one review session may take: a limit for a stuck one
 PROGRESS = 5 * 60  # seconds between the lines saying a review is still running
 LIMIT_RETRY = 10 * 60  # seconds between tries of a head stopped by the agent's usage limit
-SHOWN = 40  # files changed since the last review named in the prompt; the rest counted
+SHOWN = 40  # files named in the reviewer's prompt; the rest counted
 LIMITED = re.compile(r"hit your (?:\w+ )?limit|usage limit", re.IGNORECASE)
 DESCRIBERS = {  # what is described -> the session that describes it
     "tests": "describe_tests",
@@ -217,6 +217,7 @@ def _prompt(
     described: dict[str, str] | None = None,
     copy: Path | None = None,
     since: tuple[str, str, list[str]] | None = None,
+    files: tuple[str, ...] = (),
 ) -> str:
     framework = config.framework_dir.resolve().as_posix()
     described = described or {}
@@ -249,24 +250,34 @@ def _prompt(
         if "expected" in described
         else ""
     )
+    listed = (
+        f" The pull request changes {len(files)} file(s): {_shown(files)}; read each by its "
+        "path (gh pr diff --name-only lists them all)."
+        if files
+        else ""
+    )  # a session that may not list folders cannot guess an added file's name (FB-5)
     later = ""
     if since is not None:
         reviewed, state, changed = since
-        shown = ", ".join(changed[:SHOWN]) + (
-            f" and {len(changed) - SHOWN} more" if len(changed) > SHOWN else ""
-        )
         later = (
             f" You reviewed this pull request before, at {reviewed} ({state.lower()}); since "
-            f"then {len(changed)} file(s) changed: {shown or 'none'}. This is a later round: "
-            "review it as the method's Changes says."
+            f"then {len(changed)} file(s) changed: {_shown(changed) or 'none'}. This is a later "
+            "round: review it as the method's Changes says."
         )
     return (
         f"Follow {framework}/agent/run_reviewer_agent.md for pull request #{number} of {repo}."
-        f"{here}{tests}{stories}{expected}{later} You run unattended: if you must stop or ask, do "
-        "not wait for an answer — end "
+        f"{here}{listed}{tests}{stories}{expected}{later} You run unattended: if you must stop "
+        "or ask, do not wait for an answer — end "
         "with one line starting 'STOPPED:' saying why, and one starting 'DO:' saying what the "
         "person does."
     )
+
+
+def _shown(files) -> str:
+    """The first SHOWN files, the rest counted."""
+    files = list(files)
+    more = f" and {len(files) - SHOWN} more" if len(files) > SHOWN else ""
+    return ", ".join(files[:SHOWN]) + more
 
 
 def _describe_prompt(config: ProductConfig, files: list[str], what: str = "tests") -> str:
@@ -713,7 +724,10 @@ class Watcher:
     ) -> tuple[str, bool]:
         """The review session's output, and whether it ran out of time; the session
         runs in the head's copy."""
-        argv = self.command(_prompt(self.config, self.repo, number, described, copy, since))
+        pull = self.host.pull_request(self.repo, number)
+        files = tuple(pull.files) if pull is not None else ()
+        prompt = _prompt(self.config, self.repo, number, described, copy, since, files)
+        argv = self.command(prompt)
         return self._session(argv, copy or self.config.root, env, number, head)
 
     def _session(

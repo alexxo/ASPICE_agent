@@ -142,6 +142,14 @@ class Checkpoint:
                 f"{architect} approved #{self.number}; it waits for the crossing sign "
                 f"(qf/merge: {sign or 'none yet'})"
             )
+        running = self.host.running_checks(repo, pull.head)
+        if (
+            running
+        ):  # the sign is posted before its check ends: a merge now is caught on main (FB-3)
+            raise Waiting(
+                f"{architect} approved #{self.number} and the sign says {READY}; it waits for "
+                f"the checks still running on the head: {', '.join(sorted(running))}"
+            )
         self.merge(repo, self.number, pull.head)
         return pull.head
 

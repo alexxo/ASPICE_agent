@@ -1416,6 +1416,7 @@ def write_host(
     default_branch: str = "main",
     issues=(),
     signs: dict | None = None,
+    running: dict | None = None,
 ) -> Path:
     """A recorded host for QF_HOST_FILE: the product's repository and the framework's.
     Every pull request's head passed the gates check unless checks says otherwise."""
@@ -1428,6 +1429,7 @@ def write_host(
                 "pull_requests": list(pulls),
                 "issues": list(issues),
                 "signs": dict(signs or {}),
+                "running": dict(running or {}),
             },
             FRAMEWORK_REPO: {"default_branch": "main", "tags": dict(tags or {})},
         }

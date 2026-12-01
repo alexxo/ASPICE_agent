@@ -44,6 +44,10 @@ what must be tested before you would believe it holds.
 
 ## Output
 
+Write each text value that contains `: ` or ` #`, or starts with a quote,
+`-`, `[`, `{`, `*`, `&`, `!`, `|`, `>`, `%` or `@`, in double quotes (a `"`
+inside becomes `\"`): unquoted, it is not YAML and your answer is lost.
+
 Only a YAML list, nothing before or after it, with at least one case for every
 requirement in `criteria.yaml`:
 

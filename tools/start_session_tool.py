@@ -491,6 +491,22 @@ def clarify(config: ProductConfig, task: str, command, env) -> Result:
     return Result("clarify", output, code)
 
 
+def _requirement_files(config: ProductConfig, component: str) -> str:
+    """The sentence naming the component's requirements and the files holding
+    them: a session may read files but not list a folder (FB-13)."""
+    from tools.read_integration_tool import read_architecture
+    from tools.read_requirements_tool import read_requirements
+
+    meets = read_architecture(config).meets.get(component, [])
+    files = sorted({r.file for r in read_requirements(config) if r.text("uid") in meets})
+    if not files:
+        return ""
+    return (
+        f" Component {component} meets {', '.join(meets)}; their requirements, with the "
+        f"criteria every test follows, are in {' '.join(files)}."
+    )
+
+
 def tester(
     config: ProductConfig, component: str, command, env, findings: Path | None = None
 ) -> Result:
@@ -513,7 +529,8 @@ def tester(
         prompt = (
             f"Write the unit tests of component {component}. This folder is a copy of the "
             "product without its code: read nothing outside it. Read these rules first, every "
-            f"one: {' '.join(shown)}.{_retry(findings and FINDINGS.as_posix())}\n\n"
+            f"one: {' '.join(shown)}.{_requirement_files(config, component)}"
+            f"{_retry(findings and FINDINGS.as_posix())}\n\n"
             f"{_instructions(PROMPTS['tester'])}"
         )
         output, code = _run(command(prompt), copy, env)

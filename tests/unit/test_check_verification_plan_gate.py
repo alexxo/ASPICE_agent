@@ -61,6 +61,15 @@ def test_a_suite_whose_tool_is_no_test_runner_is_reported(tmp_path):
     assert "'nose'" in findings[0].message
 
 
+def test_test_files_written_from_the_product_root_are_reported(tmp_path):
+    """FB-12: relative to code_dir, 'src/**/...' matches no file, so no test counts."""
+    plan = copy.deepcopy(PLAN)
+    plan["unit"]["suites"]["unit"]["test_files"] = ["src/**/test_*.py"]
+    findings = check(read_product_config(build_python_product(tmp_path, plan=plan)))
+    assert [f.rule for f in findings] == ["TEST_FILES_FROM_ROOT"]
+    assert "write '**/test_*.py'" in findings[0].message
+
+
 def test_a_suite_a_requirement_names_but_its_section_lacks_is_reported(tmp_path):
     from product_builder import MEASURED_REQUIREMENTS, edit_plan, write_software_plan
 

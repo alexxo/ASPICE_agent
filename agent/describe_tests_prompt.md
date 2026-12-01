@@ -55,5 +55,9 @@ A test that is switched off (skip, xfail, disabled) says so in *checks*.
 
 ## Output
 
+Write each text value that contains `: ` or ` #`, or starts with a quote,
+`-`, `[`, `{`, `*`, `&`, `!`, `|`, `>`, `%` or `@`, in double quotes (a `"`
+inside becomes `\"`): unquoted, it is not YAML and your answer is lost.
+
 Only the YAML list, nothing before or after it, so the reviewer agent can
 paste it under `tests:` in its review record.

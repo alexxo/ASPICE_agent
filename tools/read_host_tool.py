@@ -177,6 +177,7 @@ class Host(Protocol):
     def issues(self, repo: str, label: str) -> list[Issue]: ...
     def open_pull_requests(self, repo: str) -> list[int]: ...
     def merge_sign(self, repo: str, sha: str) -> str | None: ...
+    def running_checks(self, repo: str, sha: str) -> frozenset[str]: ...
     def release_page(self, repo: str, tag: str) -> str | None: ...
 
 
@@ -291,6 +292,13 @@ class GitHubHost:
                 return status.get("description")
         return None
 
+    def running_checks(self, repo: str, sha: str) -> frozenset[str]:
+        """The names of the checks on the commit not finished yet."""
+        data = self._get(f"/repos/{repo}/commits/{sha}/check-runs?per_page=100") or {}
+        return frozenset(
+            r["name"] for r in data.get("check_runs") or () if r.get("status") != "completed"
+        )
+
     def release_tags(self, repo: str) -> dict[str, str]:
         return {t["name"]: t["commit"]["sha"] for t in self._pages(f"/repos/{repo}/tags")}
 
@@ -399,6 +407,9 @@ class FileHost:
 
     def merge_sign(self, repo: str, sha: str) -> str | None:
         return self._repo(repo).get("signs", {}).get(sha)
+
+    def running_checks(self, repo: str, sha: str) -> frozenset[str]:
+        return frozenset(self._repo(repo).get("running", {}).get(sha, ()))
 
     def issues(self, repo: str, label: str) -> list[Issue]:
         return [

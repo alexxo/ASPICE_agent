@@ -41,7 +41,16 @@ from tools.emit_findings_tool import Finding  # noqa: E402
 from tools.read_yaml_blocks_tool import YamlReadError, read_yaml_file  # noqa: E402
 from tools.validate_contract_tool import validate  # noqa: E402
 
-__all__ = ["AdapterResult", "diagram_type", "read_archify_diagram", "read_archify_diagrams"]
+__all__ = [
+    "AdapterResult",
+    "diagram_specs",
+    "diagram_type",
+    "read_archify_diagram",
+    "read_archify_diagrams",
+]
+
+# Archify's finalize writes its delivery receipt next to the picture: not a diagram (FB-2)
+RECEIPT = ".delivery.json"
 
 # Archify diagram_type -> (node collection, edge collection, edge kind)
 COLLECTIONS: dict[str, tuple[str, str, str]] = {
@@ -124,12 +133,18 @@ def read_archify_diagram(path: Path, root: Path) -> AdapterResult:
     return AdapterResult(diagram, problems)
 
 
-def read_archify_diagrams(directory: Path, root: Path) -> list[tuple[Path, AdapterResult]]:
-    """Every Archify spec (*.json) in a directory, in file-name order."""
+def diagram_specs(directory: Path) -> list[Path]:
+    """Every Archify spec (*.json) in a directory, in file-name order, without
+    the plugin's delivery receipts (*.delivery.json)."""
     directory = Path(directory)
     if not directory.is_dir():
         return []
-    return [(path, read_archify_diagram(path, root)) for path in sorted(directory.glob("*.json"))]
+    return sorted(p for p in directory.glob("*.json") if not p.name.endswith(RECEIPT))
+
+
+def read_archify_diagrams(directory: Path, root: Path) -> list[tuple[Path, AdapterResult]]:
+    """Every Archify spec in a directory, in file-name order."""
+    return [(path, read_archify_diagram(path, root)) for path in diagram_specs(directory)]
 
 
 def diagram_type(path: Path, result: AdapterResult) -> str | None:

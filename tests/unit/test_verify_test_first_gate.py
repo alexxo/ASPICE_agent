@@ -454,3 +454,42 @@ def test_an_uncommitted_software_test_is_reported(tmp_path):
     write_e2e_test(root)
     findings = check(read_product_config(root))
     assert [(f.rule, f.file) for f in findings] == [("TEST_NOT_COMMITTED", E2E_TEST)]
+
+
+def _install(root, command):
+    """The stack's package_manager row installs with command."""
+    import yaml
+
+    stack_file = root / "docs" / "architecture" / "stack.yaml"
+    stack = yaml.safe_load(stack_file.read_text())
+    rows = [r for r in stack["areas"] if r["area"] != "package_manager"]
+    rows.append({"area": "package_manager", "tool": "pip", "version": "24.0", "run": command})
+    stack["areas"] = rows
+    stack_file.write_text(yaml.safe_dump(stack, sort_keys=False))
+    commit_all(root, "build: install the dependencies")
+
+
+def test_the_red_run_installs_with_the_package_manager_first(tmp_path):
+    """FB-14: the red run's checkout is fresh; what the suite runs is installed there."""
+    root = build_python_product(tmp_path)
+    plan_file = root / "docs" / "verification-plan.md"
+    needs = plan_file.read_text().replace(
+        " -m pytest -q", " -m pytest -q --rootdir=. -c installed.ini", 1
+    )
+    plan_file.write_text(needs)  # the suite runs only where the install wrote its file
+    _install(root, "printf '[pytest]\\n' > installed.ini")
+    write_all_tests_and_stubs(root)
+    commit_all(root, "test: units")
+    assert _rules(root) == []
+
+
+def test_a_failed_install_is_a_red_run_without_results(tmp_path):
+    root = build_python_product(tmp_path)
+    _install(root, "echo no network; exit 3")
+    write_all_tests_and_stubs(root)
+    commit_all(root, "test: units")
+    findings = check(read_product_config(root))
+    assert {f.rule for f in findings} == {"RED_RUN_WITHOUT_RESULTS"}
+    assert (
+        "exited 3" in findings[0].message and "the install (echo no network" in findings[0].message
+    )

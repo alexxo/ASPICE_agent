@@ -39,7 +39,7 @@ areas, and may add its own:
 |---|---|---|---|
 | *language* | What the code is written in | no | — |
 | *runtime* | What the code runs on | yes | — |
-| *package_manager* | What the code installs its dependencies with | yes | — |
+| *package_manager* | What the code installs its dependencies with; with *run*, the command that installs them into a fresh checkout (e.g. `npm ci`), when a suite runs a tool it installs | yes | — |
 | *frameworks* | What the code is built on | yes | — |
 | *libraries* | The libraries the code uses, one row each | yes | — |
 | *data_stores* | Where the product keeps its data | yes | — |

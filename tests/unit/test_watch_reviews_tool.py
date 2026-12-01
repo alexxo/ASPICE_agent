@@ -892,6 +892,7 @@ def test_a_later_round_is_told_what_changed_since_the_last_review(changed):
         "2 file(s) changed: NOTES.md, OTHER.md. This is a later round" in prompts[0]
     )
     assert "approved" in shown[-1]
+    assert "The pull request changes 2 file(s): NOTES.md, OTHER.md; read each" in prompts[0]
 
 
 def test_an_approval_carries_over_when_nothing_the_review_read_changed(changed):

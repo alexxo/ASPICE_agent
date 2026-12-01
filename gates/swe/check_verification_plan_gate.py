@@ -14,7 +14,9 @@ none that does not exist (UNKNOWN_SCENARIO). Every section's suites name
 their tool, a test_runner row of the stack (UNKNOWN_TOOL), and once a level's
 section exists, every suite of that level a requirement names as its
 instrument has a command there (UNKNOWN_INSTRUMENT) — so every threshold can
-actually be measured.
+actually be measured. A suite's test_files are relative to its level's folder
+(paths.code_dir for unit): a pattern that starts with that folder matches no
+file, so none would count as a test (TEST_FILES_FROM_ROOT, FB-12).
 
     python gates/swe/check_verification_plan_gate.py [--root PRODUCT]
 """
@@ -127,6 +129,7 @@ def _suites(config: ProductConfig, block) -> list[Finding]:
                             "test_runner of the stack; name one, or add it to the stack.",
                         )
                     )
+    findings.extend(_from_root(config, block))
     for req in read_requirements(config):
         method = req.data.get("measurement_method")
         suite = method.get("instrument") if isinstance(method, dict) else None
@@ -141,6 +144,34 @@ def _suites(config: ProductConfig, block) -> list[Finding]:
                     f"{section} section gives no command; add it to its suites.",
                 )
             )
+    return findings
+
+
+def _from_root(config: ProductConfig, block) -> list[Finding]:
+    """A test_files pattern written from the product root instead of its level's folder."""
+    shown = config.relative(config.verification_plan_file)
+    folders = {
+        "unit": config.code_dir,
+        "integration": config.integration_tests_dir,
+        "software": config.software_tests_dir,
+        "validation": config.validation_scenarios_dir,
+    }
+    findings = []
+    for section, folder in folders.items():
+        prefix = config.relative(folder).rstrip("/") + "/"
+        for entry in block.data.get(section, {}).get("suites", {}).values():
+            for pattern in entry.get("test_files", []):
+                if pattern.startswith(prefix):
+                    findings.append(
+                        Finding(
+                            "TEST_FILES_FROM_ROOT",
+                            shown,
+                            block.key_lines.get(section, block.line),
+                            f"Pattern '{pattern}' starts with {section} folder '{prefix}'; "
+                            f"test_files are relative to it: write "
+                            f"'{pattern[len(prefix):]}'.",
+                        )
+                    )
     return findings
 
 

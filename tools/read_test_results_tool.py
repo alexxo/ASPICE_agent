@@ -88,8 +88,10 @@ def _matches(test_file: str, wanted: str) -> bool:
 
 def map_to_file(result: TestResult, test_files: list[str]) -> str | None:
     """The test file a result belongs to, or None when none matches."""
-    if result.file:
-        wanted = _stem(result.file.replace("\\", "/").lstrip("./"))
+    # the file attribute, else a classname that is a file path (vitest, FB-15)
+    paths = [result.file, result.classname if "/" in (result.classname or "") else None]
+    for path in filter(None, paths):
+        wanted = _stem(path.replace("\\", "/").lstrip("./"))
         hits = [f for f in test_files if _matches(f, wanted)]
         if len(hits) == 1:
             return hits[0]

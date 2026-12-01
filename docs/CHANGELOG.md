@@ -35,6 +35,29 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+Nine findings of the product teams fixed: unreadable wishes, Archify receipts, YAML quoting, vitest results, test_files from the root, dependencies in the red run, sessions that cannot list folders, and checkpoint merges before the checks ended.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+| A stack whose suites run a tool it installs (npm, pnpm, yarn, a local virtualenv): add `run`, the install command (e.g. `npm ci`), to the *package_manager* row, and drop an install prefix from the unit suite's *run* | `paths.stack_file`, the verification plan | required for such a stack |
+| Write each suite's *test_files* relative to its level's folder (`**/*.test.ts`, not `src/**/*.test.ts`) | the verification plan | required where TEST_FILES_FROM_ROOT is reported |
+| Drop workarounds: a quoting rule added to `--task`, moving `*.delivery.json` out of the diagrams folder, `addFileAttribute` in vitest's junit reporter | the product | optional |
+
+### Fixed
+
+- **A wish that cannot be read is reported, not skipped** (FB-1, alexxo/ASPICE_agent#19). verify_diagram_to_wishes_link_gate reports UNREADABLE_BLOCK for it, like the other gates.
+- **Archify's delivery receipts are no diagrams** (FB-2, #20). Every reader of the diagrams folder skips `*.delivery.json`.
+- **A checkpoint merges once the head's checks ended** (FB-3, #21, D96 A). record_checkpoint_tool waits while a check on the approved head still runs, also when the sign already says Ready to merge.
+- **Prompts that ask for YAML state the quoting rule** (FB-4, #22). The clarify, describe and expect-cases prompts say which text values go in double quotes.
+- **The reviewer is told the pull request's files** (FB-5, #23, D95 A). Its prompt names the changed files, so a session that may not list folders finds a file the pull request adds.
+- **test_files written from the product root are reported** (FB-12, #15, D93 A). check_verification_plan_gate reports TEST_FILES_FROM_ROOT with the pattern to write.
+- **The tester is told where its requirements are** (FB-13, #16, D95 A). Its prompt names the component's requirements and the files holding them.
+- **The red run installs the dependencies first** (FB-14, #17, D94 A). The *package_manager* row's *run* (e.g. `npm ci`) runs in the red run's fresh checkout before the unit suite; a failed install is a RED_RUN_WITHOUT_RESULTS with its output.
+- **A JUnit classname that is a file path maps to its test file** (FB-15, #18). vitest's results map without its `addFileAttribute` option.
+
 ## [5.5.1] - 2026-11-29
 
 A session started by hand, outside the launcher, shows as one on the cost dashboard.

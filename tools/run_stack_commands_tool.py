@@ -46,6 +46,7 @@ __all__ = [
     "CommandRun",
     "RUNS_DIR",
     "TIMEOUT",
+    "install",
     "kept_run",
     "plan_suites",
     "read_stack",
@@ -214,6 +215,23 @@ def toolchain_env(root: Path, env: dict[str, str] | None = None) -> dict[str, st
         paths = [str((root / Path(p).expanduser()).resolve()) for p in named]
         env["PATH"] = os.pathsep.join([*paths, env.get("PATH", "")])
     return env
+
+
+def install(config: ProductConfig, stack: dict, cwd: Path) -> CommandRun | None:
+    """Install the product's dependencies into a fresh checkout with the run of
+    the stack's package_manager row (e.g. npm ci), if it names one: a suite whose
+    runner lives in the checkout (node_modules, a local virtualenv) cannot run
+    there otherwise (FB-14). The failed install as a suite run that wrote no
+    results; None when it passed or there is nothing to install."""
+    command = next(
+        (r["run"] for r in stack["areas"] if r["area"] == "package_manager" and "run" in r), None
+    )
+    if command is None:
+        return None
+    code, output = _shell(command, cwd, toolchain_env(config.root))
+    if code == 0:
+        return None
+    return CommandRun("suites", "unit", code, f"{output}\nthe install ({command}) failed", 0, "")
 
 
 def _shell(command: str, cwd: Path, env: dict[str, str] | None = None) -> tuple[int, str]:

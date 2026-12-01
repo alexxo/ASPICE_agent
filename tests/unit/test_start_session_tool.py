@@ -17,6 +17,7 @@ from product_builder import (
 )
 
 from tools import start_session_tool
+from tools.read_product_config_tool import read_product_config
 from tools.start_session_tool import (
     SessionError,
     command_for,
@@ -373,3 +374,13 @@ def test_without_a_costs_folder_no_ledger_is_written(built, tmp_path, monkeypatc
     args = ["--session", "coder", "--component", "web-app", "--root", str(built)]
     assert start_session_tool.main(args) == 0
     assert not list(tmp_path.rglob("costs.sqlite"))
+
+
+def test_the_tester_is_told_where_its_components_requirements_are(built):
+    """FB-13: a session may read files but not list a folder; the requirement
+    files need not be named after the requirements they hold."""
+    told = start_session_tool._requirement_files(read_product_config(built), "auth-service")
+    assert "Component auth-service meets REQ-0047" in told
+    files = told.split(" are in ")[1].rstrip(".").split()
+    assert files and all((built / f).is_file() and f.endswith(".md") for f in files)
+    assert start_session_tool._requirement_files(read_product_config(built), "nothing") == ""

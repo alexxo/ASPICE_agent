@@ -42,6 +42,16 @@ def test_a_behaviour_wish_no_element_realises_is_reported(tmp_path):
     assert "W-02" in finding.message
 
 
+def test_a_wish_that_cannot_be_read_is_reported_not_skipped(tmp_path):
+    root = build_product(tmp_path, git=False)
+    wishes = root / "docs" / "wishes.md"
+    text = wishes.read_text(encoding="utf-8")
+    wishes.write_text(text + "\n```yaml wish\nid: W-99\nstatement: the layout: empty\n```\n")
+    (finding,) = _findings(root)
+    assert (finding.rule, finding.file) == ("UNREADABLE_BLOCK", "docs/wishes.md")
+    assert "mapping values are not allowed" in finding.message
+
+
 def test_a_constraint_wish_needs_no_element(product):
     """W-03 (Java 21) is a constraint: linked nowhere, and no finding."""
     assert not any("W-03" in f.message for f in _findings(product))

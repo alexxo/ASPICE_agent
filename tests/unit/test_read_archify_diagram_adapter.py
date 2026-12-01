@@ -229,5 +229,12 @@ def test_a_directory_is_read_in_file_name_order(tmp_path):
     assert [r.diagram["diagram"] for _, r in results] == ["auth-flow", "login"]
 
 
+def test_the_plugins_delivery_receipt_is_no_diagram(tmp_path):
+    _diagram(tmp_path, SEQUENCE, "login.sequence.json")
+    _diagram(tmp_path, {"delivered": True}, "login.sequence.delivery.json")
+    results = read_archify_diagrams(tmp_path / "docs" / "diagrams", tmp_path)
+    assert [(p.name, r.problems) for p, r in results] == [("login.sequence.json", [])]
+
+
 def test_a_missing_directory_has_no_diagrams(tmp_path):
     assert read_archify_diagrams(tmp_path / "nowhere", tmp_path) == []

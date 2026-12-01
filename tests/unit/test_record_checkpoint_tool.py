@@ -60,13 +60,14 @@ def test_diagrams_subject_is_the_specs_invariants_pictures_and_page(product):
     ]
 
 
-def _checkpoint(tmp_path, product, *reviews, checkpoint=2, sign=READY, **pull):
+def _checkpoint(tmp_path, product, *reviews, checkpoint=2, sign=READY, running=(), **pull):
     """The checkpoint's pull request #7 at the product's head, its merges recorded."""
     add_origin(product)
     head = pull.pop("head", git_head(product))
     branch = pull.pop("branch", f"checkpoint/{checkpoint}")
     found = pull_request(7, head, branch=branch, reviews=reviews, **pull)
-    host = write_host(tmp_path / "host.json", pulls=[found], signs={head: sign} if sign else {})
+    signs = {head: sign} if sign else {}
+    host = write_host(tmp_path / "host.json", pulls=[found], signs=signs, running={head: running})
     merged = []
     step = Checkpoint(
         product, checkpoint, 7, host=FileHost(host), merge=lambda *a: merged.append(a)
@@ -116,6 +117,16 @@ def test_an_approved_head_waits_for_the_crossing_sign(product, tmp_path):
         tmp_path, product, review(ARCHITECT, head), sign="Wait: gates running"
     )
     with pytest.raises(Waiting, match="crossing sign"):
+        step.decide()
+    assert merged == []
+
+
+def test_a_ready_sign_waits_for_the_checks_still_running_on_the_head(product, tmp_path):
+    """FB-3: the sign is posted before its gates check ends; a merge then is
+    caught on main as gates not passed."""
+    head = git_head(product)
+    step, merged, _ = _checkpoint(tmp_path, product, review(ARCHITECT, head), running=["gates"])
+    with pytest.raises(Waiting, match="checks still running on the head: gates"):
         step.decide()
     assert merged == []
 

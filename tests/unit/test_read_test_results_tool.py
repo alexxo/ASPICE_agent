@@ -77,5 +77,12 @@ def test_a_file_that_could_not_be_collected_owns_its_error():
     assert map_to_file(result, FILES) == FILES[0]
 
 
+def test_a_classname_that_is_a_file_path_maps_to_its_file():
+    """vitest writes the test file's path as the classname, with no file attribute."""
+    files = ["src/token-issuer/gemini-token-source.test.ts", "src/token-issuer/other.test.ts"]
+    result = _result("src/token-issuer/gemini-token-source.test.ts")
+    assert map_to_file(result, files) == files[0]
+
+
 def test_a_result_matching_no_test_file_is_unmapped():
     assert map_to_file(_result("other.test_thing"), FILES) is None

@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from adapters.read_archify_diagram_adapter import diagram_specs
 from tools.read_product_config_tool import ProductConfig
 from tools.read_requirements_tool import changed_since
 from tools.read_yaml_blocks_tool import YamlReadError, read_yaml_file
@@ -134,7 +135,7 @@ def subject_files(config: ProductConfig, approves: str) -> list[Path]:
     if approves == "diagrams":
         files = [
             *_diagram_files(config),
-            *(spec.with_suffix(".html") for spec in config.diagrams_dir.glob("*.json")),
+            *(spec.with_suffix(".html") for spec in diagram_specs(config.diagrams_dir)),
             config.diagrams_dir / "review.html",
         ]  # with the pictures and the page the person saw
     elif approves == "requirements":
@@ -161,7 +162,7 @@ def subject_files(config: ProductConfig, approves: str) -> list[Path]:
 def _diagram_files(config: ProductConfig) -> list[Path]:
     directory = config.diagrams_dir
     return [
-        *directory.glob("*.json"),
+        *diagram_specs(directory),
         *directory.glob("*.invariants.yaml"),
         *directory.glob("*.wishes.yaml"),
     ]

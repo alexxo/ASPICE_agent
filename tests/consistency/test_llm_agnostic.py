@@ -36,3 +36,15 @@ def test_no_session_is_tied_to_one_llm(repo_root):
                 continue
             found += [f"{name}:{number}: {word}" for word in FORBIDDEN if word in line]
     assert not found, "\n".join(found)
+
+
+def test_every_prompt_asking_for_yaml_states_the_quoting_rule(repo_root):
+    """An unquoted value with ': ' is no YAML, and a session's answer is lost (FB-4)."""
+    asking = [
+        p
+        for p in sorted((repo_root / "agent").glob("*_prompt.md"))
+        if "YAML list, nothing before or after it" in p.read_text(encoding="utf-8")
+    ]
+    assert len(asking) >= 4
+    silent = [p.name for p in asking if "in double quotes" not in p.read_text(encoding="utf-8")]
+    assert not silent, f"prompts without the quoting rule: {silent}"
