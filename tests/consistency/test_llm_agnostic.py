@@ -48,3 +48,20 @@ def test_every_prompt_asking_for_yaml_states_the_quoting_rule(repo_root):
     assert len(asking) >= 4
     silent = [p.name for p in asking if "in double quotes" not in p.read_text(encoding="utf-8")]
     assert not silent, f"prompts without the quoting rule: {silent}"
+
+
+def test_the_stories_prompt_says_how_to_cite_another_designs_decision(repo_root):
+    """FB-6: 'decision:status-mapper D1' broke review.v1; the form is one word."""
+    import re
+
+    text = (repo_root / "agent" / "describe_design_prompt.md").read_text(encoding="utf-8")
+    assert "`decision:status-mapper/D1`" in text
+    schema = (repo_root / "contracts" / "review_contract.v1.schema.json").read_text()
+    source = r"^(message|unit|decision):\S+$"
+    assert json_pattern(source) in schema
+    assert re.match(source, "decision:status-mapper/D1")
+
+
+def json_pattern(pattern: str) -> str:
+    """The pattern as a JSON string spells it."""
+    return pattern.replace("\\", "\\\\")

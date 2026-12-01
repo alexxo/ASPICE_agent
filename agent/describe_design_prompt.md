@@ -60,7 +60,11 @@ Each step names its sources, every one that exists in the design:
 
 - `message:<id>` — a message of the sequence diagram, by its `id`;
 - `unit:<id>` — a unit of the design, by its `id`;
-- `decision:<label>` — a decision the design document names (`D3`, `ADR-0002`).
+- `decision:<label>` — a decision the design document names (`D3`, `ADR-0002`);
+  a decision of another design it mentions as `decision:<design>/<label>`
+  (`decision:status-mapper/D1`).
+
+A source is one word: never a space in it.
 
 A gap names where you looked.
 
@@ -78,7 +82,7 @@ paste it under `stories:` in its review record:
   story: <the situation, in a few plain words, e.g. "The LLM does not answer">
   steps:
     - text: <one plain sentence>
-      source: [<message:id | unit:id | decision:label>, ...]
+      source: [<message:id | unit:id | decision:label | decision:design/label>, ...]
     - text: The design does not say <what>.
       source: [<where you looked>]
       gap: true

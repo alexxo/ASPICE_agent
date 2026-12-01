@@ -35,6 +35,20 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.5.3] - 2026-12-01
+
+The stories session cites a decision of another design in one word.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | optional |
+
+### Fixed
+
+- **A story's source can name another design's decision** (FB-6, alexxo/ASPICE_agent#24, D97 A). The stories prompt gives the form `decision:<design>/<label>` (e.g. `decision:status-mapper/D1`) and says a source is one word; `decision:status-mapper D1` broke review.v1. The YAML quoting rule of the same issue came in 5.5.2.
+
 ## [5.5.2] - 2026-12-01
 
 Nine findings of the product teams fixed: unreadable wishes, Archify receipts, YAML quoting, vitest results, test_files from the root, dependencies in the red run, sessions that cannot list folders, and checkpoint merges before the checks ended.
