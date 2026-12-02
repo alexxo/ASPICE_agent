@@ -6,7 +6,9 @@ qf.yaml review.architect approves its head — at checkpoint 5 on behalf of the
 customer, qf.yaml customer — or requests changes with the reason. This tool
 waits for that decision and never takes it: it reads the architect's review of
 the head and the crossing sign (qf/merge), and once the architect approved the
-head and the sign says Ready to merge, it merges with a merge commit. That
+head and the sign says Ready to merge, it merges with a merge commit. At
+checkpoints 1 to 3 a valid decision of the approver_bot in mode bot_decides_all
+stands in for the architect's approval (verify_approver_bot_decisions_gate). That
 merge commit is the record: the approval is read from git history
 (read_approvals_tool), and verify_delivery_reviewed_gate checks every such merge
 against the host (UNAPPROVED_MERGE). The watcher opens the pull request in the
@@ -40,6 +42,7 @@ from agent.record_answer_tool import question_findings  # noqa: E402
 from agent.render_diagram_review_tool import diagram_review_page  # noqa: E402
 from agent.render_diagram_review_tool import render as render_diagrams  # noqa: E402
 from agent.render_review_tool import render, review_page  # noqa: E402
+from gates.sup.verify_approver_bot_decisions_gate import stands_in  # noqa: E402
 from tools.post_merge_status_tool import READY  # noqa: E402
 from tools.read_approvals_tool import approval_state, checkpoint_of  # noqa: E402
 from tools.read_host_tool import Host, HostError, read_host, repository  # noqa: E402
@@ -117,13 +120,15 @@ class Checkpoint:
             if r.author == architect and r.state in ("APPROVED", "CHANGES_REQUESTED")
         ]
         review = latest[-1] if latest and latest[-1].commit == pull.head else None
-        if review is None:
+        if review is None and stands_in(config, pull, None, self.checkpoint)[0]:
+            architect = f"the approver_bot ({config.review_approver_bot}, in {architect}'s place)"
+        elif review is None:
             raise Waiting(
                 f"checkpoint {self.checkpoint} waits for {architect}'s review of the head of "
                 f"#{self.number}: Files changed → Review changes → Approve, or Request changes "
                 "with the reason"
             )
-        if review.state == "CHANGES_REQUESTED":
+        if review is not None and review.state == "CHANGES_REQUESTED":
             raise ChangesRequested(review.body.strip() or "changes requested, no reason given")
         if _git(self.root, "rev-parse", "HEAD") != pull.head:
             raise ValueError(

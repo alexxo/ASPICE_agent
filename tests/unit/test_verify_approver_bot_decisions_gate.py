@@ -1,0 +1,198 @@
+"""gates/sup/verify_approver_bot_decisions_gate.py — the approver_bot decides only where allowed."""
+
+import subprocess
+
+import pytest
+import yaml
+from product_builder import (
+    AGENT,
+    PERSON,
+    add_origin,
+    build_product,
+    git_head,
+    note,
+    pull_request,
+    review,
+    write_host,
+)
+
+from gates.sup.verify_approver_bot_decisions_gate import GATE, check
+from gates.sup.verify_delivery_reviewed_gate import check as delivery
+from tools.read_product_config_tool import read_product_config
+
+BOT = "qf-approver-bot"
+DISPUTED = {
+    "person": "none",
+    "summary": "It locks an account after failed sign-ins.",
+    "findings": [
+        {
+            "finding": "the limit is 10, the requirement says 5",
+            "outcome": "disputed",
+            "author_answer": "5 locks out users on a typo",
+            "reviewer_position": "the requirement says 5",
+        }
+    ],
+}
+ROUTINE = ["person_decides", "bot_proposes_person_decides", "bot_decides_routine"]
+ALL = [*ROUTINE, "bot_decides_all"]
+
+
+@pytest.fixture
+def product(tmp_path):
+    root = build_product(tmp_path / "product")
+    subprocess.run(["git", "-C", str(root), "branch", "-M", "main"], check=True)
+    branch = "feature/REQ-0047-lockout"
+    subprocess.run(["git", "-C", str(root), "checkout", "-q", "-b", branch], check=True)
+    add_origin(root)
+    return root
+
+
+def with_bot(root, modes=ROUTINE, product_class="standard", account=BOT):
+    """qf.yaml names the approver_bot's account; approver_bot_config.yaml allows the modes."""
+    qf = yaml.safe_load((root / "qf.yaml").read_text())
+    qf["review"]["approver_bot"] = account
+    (root / "qf.yaml").write_text(yaml.safe_dump(qf, sort_keys=False))
+    config = {
+        "product_class": product_class,
+        "approver_bot_allowed_modes": list(modes),
+        "approver_bot_memory": "links_only",
+    }
+    (root / "approver_bot_config.yaml").write_text(yaml.safe_dump(config))
+    return root
+
+
+def decision(head, mode="bot_decides_routine", verdict="approve", block=True) -> dict:
+    """The approver_bot's review of the head, with its decision record."""
+    record = {
+        "mode": mode,
+        "head": head,
+        "verdict": verdict,
+        "reason": "The requirement says 5; ADR-0003 keeps it.",
+        "sources": [{"source": "docs/requirements/login.md", "why": "linked: REQ-0047"}],
+        "model": "claude",
+    }
+    body = "approves" + (
+        f"\n\n```yaml approver_bot_decision\n{yaml.safe_dump(record)}```\n" if block else ""
+    )
+    return {**review(BOT, head), "body": body}
+
+
+def _rules(root, tmp_path, monkeypatch, pull, gate=check):
+    monkeypatch.setenv("QF_HOST_FILE", str(write_host(tmp_path / "host.json", pulls=[pull])))
+    return sorted(f.rule for f in gate(read_product_config(root)))
+
+
+def _disputed(head, *more, notes=()):
+    return pull_request(1, head, reviews=[review(AGENT, head, record=DISPUTED), *more], notes=notes)
+
+
+def test_gate_name_follows_the_convention():
+    assert GATE == "verify_approver_bot_decisions_gate"
+
+
+def test_without_an_approver_bot_nothing_is_checked(product, tmp_path, monkeypatch):
+    head = git_head(product)
+    assert _rules(product, tmp_path, monkeypatch, _disputed(head)) == []
+
+
+def test_a_routine_question_it_decides_counts_as_the_persons(product, tmp_path, monkeypatch):
+    head = git_head(with_bot(product))
+    pull = _disputed(head, decision(head))
+    assert _rules(product, tmp_path, monkeypatch, pull) == []
+    assert _rules(product, tmp_path, monkeypatch, pull, delivery) == []
+
+
+def test_its_approval_never_counts_as_a_persons_by_itself(product, tmp_path, monkeypatch):
+    """Without a decision record the approver_bot is no person: the person still decides."""
+    head = git_head(with_bot(product))
+    pull = _disputed(head, decision(head, block=False))
+    assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_DECISION_INVALID"]
+    assert "MISSING_PERSON_APPROVAL" in _rules(product, tmp_path, monkeypatch, pull, delivery)
+
+
+def test_a_mode_the_configuration_does_not_allow_does_not_count(product, tmp_path, monkeypatch):
+    head = git_head(with_bot(product, modes=["person_decides", "bot_proposes_person_decides"]))
+    pull = _disputed(head, decision(head))
+    assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]
+    assert "MISSING_PERSON_APPROVAL" in _rules(product, tmp_path, monkeypatch, pull, delivery)
+
+
+def test_on_a_critical_product_it_decides_nothing(product, tmp_path, monkeypatch):
+    head = git_head(with_bot(product, product_class="critical"))
+    pull = _disputed(head, decision(head))
+    assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_ON_CRITICAL"]
+    assert "MISSING_PERSON_APPROVAL" in _rules(product, tmp_path, monkeypatch, pull, delivery)
+
+
+RED_LINES = ["qf.yaml", "approver_bot_config.yaml", "docs/architecture/x.md"]
+
+
+@pytest.mark.parametrize("changed", RED_LINES)
+def test_a_red_line_stays_the_persons_in_every_mode(product, tmp_path, monkeypatch, changed):
+    head = git_head(with_bot(product, modes=ALL))
+    pull = pull_request(
+        1, head, files=[changed], reviews=[review(AGENT, head), decision(head, "bot_decides_all")]
+    )
+    assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]
+    assert _rules(product, tmp_path, monkeypatch, pull, delivery) == ["MISSING_PERSON_APPROVAL"]
+
+
+def test_a_persons_approval_settles_what_it_did(product, tmp_path, monkeypatch):
+    head = git_head(with_bot(product, modes=["person_decides", "bot_proposes_person_decides"]))
+    pull = _disputed(head, decision(head), review(PERSON, head))
+    assert _rules(product, tmp_path, monkeypatch, pull) == []
+
+
+@pytest.mark.parametrize("command", ["/approver_bot-overrule 5 is right", "/approver_bot-ask-me"])
+def test_the_person_takes_the_decision_back(product, tmp_path, monkeypatch, command):
+    head = git_head(with_bot(product))
+    said = note(command, "2026-12-02T10:00:00Z", author=PERSON, bot=False)
+    pull = _disputed(head, decision(head), notes=[said])
+    assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]
+    assert "MISSING_PERSON_APPROVAL" in _rules(product, tmp_path, monkeypatch, pull, delivery)
+
+
+def test_its_account_must_be_its_own(product, tmp_path, monkeypatch):
+    head = git_head(with_bot(product, account=PERSON))
+    assert _rules(product, tmp_path, monkeypatch, _disputed(head)) == [
+        "APPROVER_BOT_NOT_INDEPENDENT"
+    ]
+
+
+def test_a_broken_configuration_is_reported(product, tmp_path, monkeypatch):
+    head = git_head(with_bot(product))
+    (product / "approver_bot_config.yaml").write_text("product_class: safety\n")
+    pull = _disputed(head, decision(head))
+    rules = _rules(product, tmp_path, monkeypatch, pull)
+    assert rules == ["APPROVER_BOT_BEYOND_MODE", "INVALID_APPROVER_BOT_CONFIG"]
+
+
+def _on_checkpoint_branch(root, checkpoint):
+    subprocess.run(["git", "-C", str(root), "checkout", "-q", "-b", f"checkpoint/{checkpoint}"])
+    return root
+
+
+@pytest.mark.parametrize(("checkpoint", "counts"), [(2, True), (5, False)])
+def test_in_mode_all_it_decides_checkpoints_1_to_3(
+    product, tmp_path, monkeypatch, checkpoint, counts
+):
+    head = git_head(_on_checkpoint_branch(with_bot(product, modes=ALL), checkpoint))
+    pull = pull_request(
+        9,
+        head,
+        branch=f"checkpoint/{checkpoint}",
+        files=["docs/notes.md"],
+        reviews=[review(AGENT, head), decision(head, "bot_decides_all")],
+    )
+    rules = _rules(product, tmp_path, monkeypatch, pull, delivery)
+    assert "NO_PULL_REQUEST" not in rules
+    assert ("MISSING_PERSON_APPROVAL" in rules) is not counts
+
+
+def test_routine_mode_does_not_decide_a_checkpoint(product, tmp_path, monkeypatch):
+    head = git_head(_on_checkpoint_branch(with_bot(product), 2))
+    pull = pull_request(
+        9, head, branch="checkpoint/2", files=["docs/notes.md"],
+        reviews=[review(AGENT, head), decision(head)],
+    )  # fmt: skip
+    assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]

@@ -1,0 +1,6 @@
+mode: person_decides
+head: 9e9bdab000000000000000000000000000000000
+verdict: approve
+reason: x
+sources: [{source: a, why: b}]
+model: claude

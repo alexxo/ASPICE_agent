@@ -804,7 +804,7 @@ belongs to another process group and is referenced, not repeated.
 |  | BP3: Perform the validation and evaluate the results | Before every release, the customer validates the product in conditions close to real use:<br>• **Deployment** — the release candidate, with its release record (SUP.8 BP5), is deployed to a staging environment that resembles the customer's (e.g. *realistic data, the same integrations*). The framework never deploys: the product's own pipeline does.<br>• **Run and record** — the selected validation scenarios (VAL.1 BP2) run against that deployment, and one validation record per release names the environment, the deployed commit and every result, pass or fail, with its scenario and technique. The automated results are filled in by a tool; the results of a guided demo or a trial use are entered by the person who ran it. After the deployed commit, nothing changes but the validation record, so what was validated is what is released.<br>• **Acceptance** — the architect evaluates the results on the customer's behalf and decides on the release pull request on the code host, **approve** or **request changes** with a reason (checkpoint 5); the agent merges it only after the approval, and the GitHub Release says who accepted it on whose behalf. The customer needs no host account. A rejection closes the release pull request and goes back as a new or amended wish. | **Statement:** Deployed and run<br>**Evidence:** The validation record of the release<br>**Gate:** verify_release_evidence_gate<br>**What it verifies:** The record exists, its deployed commit is in the release's history with nothing but the record changed since, every automated scenario has a result and none failed<br>────────────────<br>**Statement:** Acceptance given<br>**Evidence:** The architect's approval of the release pull request's head on the code host, and its merge<br>**Gate:** verify_delivery_reviewed_gate<br>**What it verifies:** The release pull request waits for the architect's approval of its head, and every checkpoint merge merged a head they approved<br>────────────────<br>**Not checkable:** that the deployment was really made, and the hand results really observed — the acceptance covers the record; the judgement itself — that is what the acceptance is for |
 |  | BP4: Ensure consistency and establish bidirectional traceability | Validation scenarios, wishes and results are traceable to each other **the same way as unit tests** (SWE.4 BP4: what is verified is named with a marker, and results name their test), applied to the wishes:<br>• **Scenarios ↔ wishes** — every scenario names its wish (VAL.1 BP1: marker *@wish[W-03]*), and every wish has at least one scenario.<br>• **Results ↔ scenarios** — every recorded result names the scenario that produced it (VAL.1 BP3: results recorded next to their scenario).<br>• **Consistency** — no marker names a wish that does not exist, and no result names a scenario that does not exist. | **Statement:** Scenarios linked to wishes in both directions<br>**Evidence:** *@wish[...]* markers + the identifiers in the wishes document<br>**Gate:** verify_acceptance_to_wishes_link_gate<br>**What it verifies:** Every wish has ≥ 1 scenario, and no marker names a wish that does not exist<br>────────────────<br>**Statement:** Results linked to scenarios<br>**Evidence:** The validation record of the release<br>**Gate:** verify_release_evidence_gate<br>**What it verifies:** Every result belongs to an existing scenario, and every automated scenario has a result |
 |  | BP5: Summarize and communicate the results | The validation results are summarised and communicated **the same way as unit results** (SWE.4 BP5: a summary in the generated report, shown and kept for every release), extended to validation:<br>• **Summary** — while a release is proposed, the report includes, **per wish**, its scenarios and their pass/fail, and whether checkpoint 5 is approved.<br>• **Communication** — the summary is shown to the architect, who decides for the customer (checkpoint 5), and the validation record is kept in the release. | **Statement:** Summary generated<br>**Evidence:** The verification report of the release pull request<br>**Gate:** check_verification_report_gate<br>**What it verifies:** The report exists for the current tree, generated with the per-wish section and the state of checkpoint 5<br>────────────────<br>**Statement:** Kept for every release<br>**Evidence:** Release tags + validation records<br>**Gate:** verify_release_evidence_gate<br>**What it verifies:** Every release tag holds its validation record |
-| SUP.1 | BP1: Ensure independence of quality assurance | Quality assurance is independent of whoever does the work:<br>• **Gates, not agents** — the rules are checked by deterministic scripts that no agent can influence.<br>• **Gates cannot be touched** — they live in the framework, a pinned, read-only submodule; a product can only change the framework version through its own pull request.<br>• **Gates cannot be switched off unnoticed** — every pull request and every push to the main branch runs the gates, the product's CI file keeps every step of the framework's template, the framework pin moves only to a released tag, a change of *qf.yaml* or *.gitmodules* needs a person's approval, and every change that reached the main branch without a passing gates check or its reviews is caught there and blocks the release.<br>• **Independent review** — every pull request is reviewed by an agent that is not its author; a person answers the questions of what is wanted and approves the results (checkpoint 4). | **Statement:** Gates intact<br>**Evidence:** The framework submodule's SHA and its working tree<br>**Gate:** verify_framework_integrity_gate<br>**What it verifies:** The framework matches the pinned SHA, with no local changes<br>────────────────<br>**Statement:** Gates cannot be switched off unnoticed<br>**Evidence:** The CI file + every merged pull request's checks and reviews<br>**Gate:** verify_required_checks_gate · verify_delivery_reviewed_gate<br>**What it verifies:** The CI file runs the gates and keeps the template's steps, triggers and permissions; every commit new on the main branch came from a merged pull request whose head passed the gates check, with a person's approval when it changed *qf.yaml* or *.gitmodules*<br>────────────────<br>**Not checkable:** conflicts of interest between people — left to the organisation |
+| SUP.1 | BP1: Ensure independence of quality assurance | Quality assurance is independent of whoever does the work:<br>• **Gates, not agents** — the rules are checked by deterministic scripts that no agent can influence.<br>• **Gates cannot be touched** — they live in the framework, a pinned, read-only submodule; a product can only change the framework version through its own pull request.<br>• **Gates cannot be switched off unnoticed** — every pull request and every push to the main branch runs the gates, the product's CI file keeps every step of the framework's template, the framework pin moves only to a released tag, a change of *qf.yaml* or *.gitmodules* needs a person's approval, and every change that reached the main branch without a passing gates check or its reviews is caught there and blocks the release.<br>• **Independent review** — every pull request is reviewed by an agent that is not its author; a person answers the questions of what is wanted and approves the results (checkpoint 4); on a product that is not critical, the person may let the approver_bot — an agent of its own — decide the routine questions and checkpoints 1 to 3 in their place, never the red lines. | **Statement:** Gates intact<br>**Evidence:** The framework submodule's SHA and its working tree<br>**Gate:** verify_framework_integrity_gate<br>**What it verifies:** The framework matches the pinned SHA, with no local changes<br>────────────────<br>**Statement:** Gates cannot be switched off unnoticed<br>**Evidence:** The CI file + every merged pull request's checks and reviews<br>**Gate:** verify_required_checks_gate · verify_delivery_reviewed_gate<br>**What it verifies:** The CI file runs the gates and keeps the template's steps, triggers and permissions; every commit new on the main branch came from a merged pull request whose head passed the gates check, with a person's approval when it changed *qf.yaml* or *.gitmodules*<br>────────────────<br>**Statement:** The approver_bot decides only where the person let it<br>**Evidence:** *approver_bot_config.yaml*, *qf.yaml review.approver_bot*, the approver_bot's reviews and their decision records<br>**Gate:** verify_approver_bot_decisions_gate<br>**What it verifies:** Its account is its own; on a critical product, beyond its mode, at a red line or without a valid decision record its approval does not count as a person's<br>────────────────<br>**Not checkable:** conflicts of interest between people — left to the organisation |
 |  | BP2: Define the criteria for quality assurance | The quality criteria are written down, complete and published:<br>• **The rulebook** — every practice, its evidence and its gate are published in the framework's practice table, versioned with the framework.<br>• **Complete** — every practice has a gate, and every gate belongs to a practice. The framework checks this before every framework release.<br>• **Known to the product** — a product uses exactly the rulebook of the framework version it pins. | **Statement:** Rulebook complete<br>**Evidence:** The practice table + the gate scripts in the framework<br>**Gate:** Framework test (rulebook completeness) — runs in the framework's CI, not the product's<br>**What it verifies:** Every practice names an existing gate, and every gate script belongs to a practice<br>────────────────<br>**Statement:** Product uses a known rulebook<br>**Evidence:** The pinned framework SHA<br>**Gate:** verify_framework_integrity_gate<br>**What it verifies:** The product runs the rulebook of a released framework version |
 |  | BP3: Assure quality of the work products | Every work product is checked against its criteria by the gates defined for it in the engineering and validation processes (SWE.1–SWE.6, VAL.1: requirements, architecture, detailed design, code, tests and validation results). SUP.1 adds no check of its own here; it relies on those gates being intact and required (BP1). | **No gate of its own:** relies on the SWE and VAL gates, kept intact and required by BP1 |
 |  | BP4: Assure quality of the process activities | Every process step that matters is checked by the gates defined for it in the engineering and validation processes — for example, the diagram approved before requirements are derived (SWE.1 BP6), the test committed before the code (SWE.4 BP1), the acceptance before a release (VAL.1 BP3). SUP.1 adds no check of its own here. | **No gate of its own:** relies on the SWE and VAL gates, kept intact and required by BP1 |
@@ -915,7 +915,7 @@ fails when one drifts.
 ```mermaid
 flowchart TD
   start(["Customer writes the wishes<br/>W-01, W-02 …"]):::human
-  always{"Always-on gates, on every change whatever the stage:<br/>verify_framework_integrity_gate · verify_required_checks_gate<br/>check_framework_feedback_gate · verify_delivery_reviewed_gate<br/>check_commit_conventions_gate · verify_history_kept_gate"}:::gate
+  always{"Always-on gates, on every change whatever the stage:<br/>verify_framework_integrity_gate · verify_required_checks_gate<br/>check_framework_feedback_gate · verify_delivery_reviewed_gate<br/>verify_approver_bot_decisions_gate · check_commit_conventions_gate<br/>verify_history_kept_gate"}:::gate
   start ~~~ always
 
   subgraph P1["1 · SWE.2 Software architecture — diagram, drawn first"]
@@ -1064,7 +1064,7 @@ flowchart TD
   classDef done fill:#1d2430,stroke:#1d2430,color:#ffffff
 ```
 
-The always-on gates run on every change, whatever the stage (§ 5 *What CI fails on*): verify_framework_integrity_gate, verify_required_checks_gate, check_framework_feedback_gate, verify_delivery_reviewed_gate, check_commit_conventions_gate, verify_history_kept_gate.
+The always-on gates run on every change, whatever the stage (§ 5 *What CI fails on*): verify_framework_integrity_gate, verify_required_checks_gate, check_framework_feedback_gate, verify_delivery_reviewed_gate, verify_approver_bot_decisions_gate, check_commit_conventions_gate, verify_history_kept_gate.
 
 | Stage (ASPICE process) | Agent triggers | Gates run on the output | Person called in |
 |---|---|---|---|
@@ -1280,7 +1280,7 @@ sequenceDiagram
   participant CI as Repository + CI
 
   C->>AG: Wishes document (W-01, W-02 …)
-  CI->>G: On every change, whatever the stage: verify_framework_integrity_gate, verify_required_checks_gate, check_framework_feedback_gate, verify_delivery_reviewed_gate, check_commit_conventions_gate, verify_history_kept_gate
+  CI->>G: On every change, whatever the stage: verify_framework_integrity_gate, verify_required_checks_gate, check_framework_feedback_gate, verify_delivery_reviewed_gate, verify_approver_bot_decisions_gate, check_commit_conventions_gate, verify_history_kept_gate
 
   rect rgba(59,110,158,0.12)
   Note over C,CI: 1 · SWE.2 Software architecture — diagram, drawn first
@@ -1485,7 +1485,7 @@ sequenceDiagram
   end
 
   C->>AG: Wishes document (W-01, W-02 …)
-  CI->>G: On every change, whatever the stage: verify_framework_integrity_gate, verify_required_checks_gate, check_framework_feedback_gate, verify_delivery_reviewed_gate, check_commit_conventions_gate, verify_history_kept_gate
+  CI->>G: On every change, whatever the stage: verify_framework_integrity_gate, verify_required_checks_gate, check_framework_feedback_gate, verify_delivery_reviewed_gate, verify_approver_bot_decisions_gate, check_commit_conventions_gate, verify_history_kept_gate
 
   rect rgba(59,110,158,0.12)
   Note over C,CI: 1 · SWE.2 Software architecture — diagram, drawn first
@@ -2130,8 +2130,8 @@ completeness (a framework test), trends in the release report, and escalation
 checked at release. BP3 and BP4 are references to the SWE and VAL gates.
 
 **The SUP gates:** verify_framework_integrity_gate, verify_required_checks_gate,
-verify_delivery_reviewed_gate, scan_security_gate, check_framework_feedback_gate,
-check_nonconformances_gate, check_escalations_gate, report_quality_trends_gate,
+verify_delivery_reviewed_gate, verify_approver_bot_decisions_gate, scan_security_gate,
+check_framework_feedback_gate, check_nonconformances_gate, check_escalations_gate, report_quality_trends_gate,
 check_retro_actions_gate — plus one framework test (rulebook completeness) — for
 SUP.1; check_commit_conventions_gate, verify_history_kept_gate,
 check_config_items_gate, check_track_rule_gate, verify_architecture_tests_gate,
@@ -2461,6 +2461,11 @@ and format).
 | *gates/sup/check_framework_feedback_gate.py* | Always-on, from the quality assurance stage: complete feedback entries, every open one filed, every framework bump named (principle #47) |
 | *tools/file_framework_feedback_tool.py* | Files a feedback entry as an issue of the framework's repository with the person's GitHub login, after their approval of what *--show* prints, and keeps the product's part of the entry with the issue's link |
 | *gates/sup/verify_delivery_reviewed_gate.py* | Always-on, from the quality assurance stage: a pull request, the reviewer agent's approval of its head with the checklist and review record, a person's where the classification asks, the person's answers |
+| *gates/sup/verify_approver_bot_decisions_gate.py* | Always-on, from the quality assurance stage: where the approver_bot may stand in for a person — its own account, a valid decision record for the head, a mode the configuration allows that reaches the question, no red line, no critical product; its misuse reported until a person approves the head |
+| *tools/run_approver_bot_session_tool.py* | The approver_bot's launcher: the mode asked before the chat starts, among those *approver_bot_config.yaml* allows; its chat from *~/.aspice_agent_secrets/.env* with its own token, fresh after ten decisions; and what the chat calls — what waits (--next), a decision posted with its record (--decide, a comment wherever it may not stand in), one retry of a stopped review (--request-retry) |
+| *tools/recall_approver_bot_memory_tool.py*, *tools/index_approver_bot_memory_tool.py*, *adapters/embed_approver_bot_memory_adapter.py* | The approver_bot's memory: the records a change traces to, whole, then the most similar passages of a local index (Ollama embeddings, plain SQLite) up to a budget; too many linked records hand the decision to the person |
+| *agent/run_approver_bot_agent.md*, *skills/sup/decide_as_approver_bot_skill* | The approver_bot's runbook and rulebook: decide from the person's intent and records, never the author's words; the red lines stay the person's |
+| *contracts/approver_bot_config_contract.v1.schema.json*, *contracts/approver_bot_decision_contract.v1.schema.json*, *contracts/approver_bot_intent_brief_contract.v1.schema.json*, *templates/approver_bot_config.yaml* | How far the approver_bot may decide, each decision's record, and the person's intent brief |
 | *tests/consistency/test_rulebook.py* | The rulebook is complete (SUP.1 BP2): every gate script belongs to a practice, every gate a practice names is built or planned |
 | *tests/journey/test_sup1_quality_assurance.py* | Stage 9 on the Python product with a recorded host: the reviewer agent's approval moves the product to the end of the flow |
 | *contracts/release_contract.v1.schema.json* | Configuration management stage: one release record — version, configuration items changed since the previous release, framework version (SUP.8 BP5–BP7) |
@@ -4410,7 +4415,52 @@ label together.
   repository (rsc-brain). *Reopened when:* the reviews show one kind of
   mistake repeated across rounds or components that no work product
   carries; a second product would reuse the pilot's lessons; or a
-  component's records no longer fit a session whole.
+  component's records no longer fit a session whole. This holds for the
+  sessions that build; the approver_bot's memory is the next entry.
+
+- **The approver_bot: an agent that decides in the person's place** (2026-12-01
+  to 2026-12-02, Alex, D98–D124). The person approved so many pull requests,
+  checkpoints and changes that the approvals slowed the work. On a product that
+  is not critical, the person may let an agent of its own take some of them.
+
+  | # | Scenario | O | S | D | Risk |
+  |---|---|---|---|---|---|
+  | B1 | The approver_bot approves everything: the review becomes a stamp | 6 | 8 | 7 | 336 |
+  | B2 | It invents the person's preference where no record says it | 6 | 8 | 6 | 288 |
+  | B3 | It decides on a critical product | 4 | 10 | 5 | 200 |
+  | B4 | It widens its own rights | 3 | 10 | 6 | 180 |
+  | B5 | The author's LLM grades its own work | 5 | 7 | 6 | 210 |
+  | B6 | Nobody can tell afterwards who decided what, and why | 4 | 6 | 5 | 120 |
+
+  Every risk is high, so every one has an answer. *B4*: the modes allowed and
+  the product's class are in *approver_bot_config.yaml*, a settings file only a
+  person's review changes; plain code asks the mode before the chat starts
+  (D105); the tools and the gates refuse anything beyond it. *B3*: on a
+  critical product no mode but *person_decides* exists. *B1, B2*: it decides
+  from the person's intent brief and records, never the author's words (D110);
+  it checks the reviewer agent's record against the diff (D112); a question no
+  record answers goes to the person (*ask_person*); red lines — architecture,
+  settings, a weakened test, the results, the release, the irreversible and the
+  unverifiable — are the person's in every mode; it starts as a proposer
+  (*bot_proposes_person_decides*) until its verdicts match the person's, and
+  the person's overrules are read by every fresh chat (D111). *B5*: its own
+  account and token, its own chat, any LLM the person names for it. *B6*: every
+  decision carries its record on the host (*approver_bot_decision.v1*) with the
+  records it rests on.
+
+  **Its memory** (D99 C, D102 A, D114–D118). A decision needs the records that
+  matter, not all of them. The records the change traces to — its components'
+  designs, the requirements they meet, the decisions the designs name, the
+  answers to the requirements' questions — are certain and never cut. Beyond
+  them, a local index finds the most similar passages (embeddings from Ollama on
+  the person's machine, plain SQLite, search in Python: no extension, no cloud),
+  best first until a budget; when the linked records alone exceed it, the
+  person decides. No LLM in the memory: the approver_bot alone decides. *Not
+  taken:* a memory MCP server that answers questions itself — two LLMs would
+  decide and its writes would bypass git (an MCP wrapper stays possible); the
+  oldest records cut first — they are the purpose and the first decisions;
+  sqlite-vec — the product sessions' Python cannot load extensions. The index
+  is rebuilt locally and never committed.
 
 - **The coder runs what its line allows** (FB-82 of wp_publisher). The
   coder's line allowed the stack's commands by their start, and nothing told

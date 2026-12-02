@@ -25,6 +25,11 @@ REVIEWER CHANGED THE WORK, keeps the copy, and pauses every review until the
 person types R. After a review the session's records go to the product's
 .qf/reviews/ and the copy is removed; a stopped review keeps it.
 
+Each stopped review is also kept in .qf/reviews/stopped/<n>-<head>.yaml, where
+the approver_bot's chat sees it; in a deciding mode it may ask for one retry of
+a head (.qf/reviews/retry/<n>-<head>, tools/run_approver_bot_session_tool.py),
+which the watcher honours once per head and never while reviews are paused.
+
 A stop signal (SIGTERM, e.g. the person's end-of-day script) ends the watcher
 cleanly: it starts no new session, gives a running one at most five minutes
 more to finish and post, then ends it as a stopped review, which the next
@@ -132,6 +137,8 @@ WAITS_FOR_PERSON = ("a review by ", "a person's review")  # post_merge_status_to
 NO_SIGN_AFTER = 10 * 60  # seconds a head may go without a crossing sign before a warning
 LOGS = Path(".qf/reviews")
 KEPT = LOGS / "described"  # each description by the content it describes (FB-88)
+STOPPED = LOGS / "stopped"  # each stopped review, for the approver_bot to see
+RETRY_REQUESTS = LOGS / "retry"  # a retry the approver_bot asks for: <n>-<head>
 WIDTH = 72
 TIMEOUT = 20 * 60  # seconds one review session may take: a limit for a stuck one
 PROGRESS = 5 * 60  # seconds between the lines saying a review is still running
@@ -331,12 +338,14 @@ class Watcher:
     stopping: threading.Event = field(default_factory=threading.Event)  # a stop signal came
     stop_grace: int = STOP_GRACE
     look: int = LOOK
+    requested: set = field(default_factory=set)  # heads retried at the approver_bot's request
 
     def say(self, text: str) -> None:
         self.out(f"{datetime.now():%H:%M}  {text}")
 
     def once(self) -> None:
         agents = set(self.config.review_agents)
+        self._requested_retries()
         for (number, head), since in [] if self.paused else list(self.limited.items()):
             if self.stopping.is_set():
                 return
@@ -465,6 +474,7 @@ class Watcher:
             _remove_copy(self.config.root, copy)
             self.say(f"#{number} head {head[:7]}: {_outcome(posted[-1].state)}")
             self.stopped.pop((number, head), None)
+            (self.config.root / STOPPED / f"{number}-{head}.yaml").unlink(missing_ok=True)
             self.limited.pop((number, head), None)
             return
         self._halt(_stop(number, head, output, timed_out, log.as_posix(), self.timeout))
@@ -542,6 +552,7 @@ class Watcher:
         key = (stop.number, stop.head)
         again = stop.limit and key in self.limited
         self.stopped[key] = stop
+        self._keep_stop(stop)
         if stop.limit:
             self.limited[key] = self.clock()
         else:
@@ -795,6 +806,49 @@ class Watcher:
                 if waited - said >= self.progress:
                     said = waited
                     self.say(f"#{number} head {head[:7]}: still reviewing ({_duration(waited)})")
+
+    def _keep_stop(self, stop: Stop) -> None:
+        """The stop on disk, where the approver_bot's chat reads it."""
+        import yaml
+
+        folder = self.config.root / STOPPED
+        folder.mkdir(parents=True, exist_ok=True)
+        record = {
+            "pull_request": stop.number,
+            "head": stop.head,
+            "why": stop.why,
+            "log": stop.log,
+            "changed_work": stop.title == "REVIEWER CHANGED THE WORK",
+            "retried": (stop.number, stop.head) in self.requested,
+        }
+        (folder / f"{stop.number}-{stop.head}.yaml").write_text(
+            yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8"
+        )
+
+    def _requested_retries(self) -> None:
+        """Retry the stopped heads the approver_bot asks for (D123 A): once each, never
+        while reviews are paused because a reviewer changed the work."""
+        kept = self.config.root / STOPPED
+        for path in sorted(kept.glob("*.yaml")) if kept.is_dir() else []:
+            number, _, head = path.stem.partition("-")
+            if not number.isdigit() or (int(number), head) not in self.stopped:
+                path.unlink(missing_ok=True)  # reviewed since, or left by an earlier watcher
+        folder = self.config.root / RETRY_REQUESTS
+        for path in sorted(folder.glob("*-*")) if folder.is_dir() else []:
+            path.unlink(missing_ok=True)
+            number, _, head = path.name.partition("-")
+            key = (int(number), head) if number.isdigit() else None
+            if key is None or key not in self.stopped:
+                continue
+            if self.paused:
+                why = "the approver_bot asks for a retry, but reviews are paused: you decide"
+                self.say(f"#{number}: {why}")
+            elif key in self.requested:
+                self.say(f"#{number} head {head[:7]}: retried once already: you decide")
+            else:
+                self.requested.add(key)
+                self.say(f"#{number} head {head[:7]}: reviewed again at the approver_bot's request")
+                self.review(*key)
 
     def retry(self) -> None:
         self.paused = False

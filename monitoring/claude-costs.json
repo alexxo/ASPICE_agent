@@ -271,6 +271,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "product · approver_bot"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#882D17"
+                }
+              }
+            ]
           }
         ]
       },
@@ -878,6 +893,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "product · approver_bot"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#882D17"
+                }
+              }
+            ]
           }
         ]
       },
@@ -1287,6 +1317,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "product · approver_bot"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#882D17"
+                }
+              }
+            ]
           }
         ]
       },
@@ -1692,6 +1737,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "product · approver_bot"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#882D17"
+                }
+              }
+            ]
           }
         ]
       },
@@ -2052,6 +2112,10 @@
                       "expect_cases": {
                         "color": "#DCD300",
                         "index": 7
+                      },
+                      "approver_bot": {
+                        "color": "#882D17",
+                        "index": 8
                       }
                     }
                   }

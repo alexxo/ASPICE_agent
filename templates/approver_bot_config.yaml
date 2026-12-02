@@ -1,0 +1,22 @@
+# approver_bot_config.yaml — how far the approver_bot may decide in your place
+# (contracts/approver_bot_config_contract.v1.schema.json). Copy it to the
+# product root. A change of this file is always your decision: the approver_bot
+# can never widen its own rights.
+
+# critical: harm to people, money, safety or the law can follow from a fault —
+# the approver_bot never runs and you decide everything. standard: any other.
+product_class: standard
+
+# The modes the launcher offers you when the approver_bot's chat starts.
+# Start with the first two; add a deciding mode once its proposals match yours.
+#   person_decides               it decides nothing (always offered)
+#   bot_proposes_person_decides  it posts its verdict with the records; you approve
+#   bot_decides_routine          it decides the routine questions of what is wanted
+#   bot_decides_all              it also decides checkpoints 1 to 3
+approver_bot_allowed_modes:
+  - person_decides
+  - bot_proposes_person_decides
+
+# links_and_rag: the records traced from the change, then the most similar ones
+# from a local index (Ollama, nomic-embed-text). links_only: the traced ones.
+approver_bot_memory: links_and_rag

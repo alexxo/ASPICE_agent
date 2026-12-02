@@ -189,7 +189,7 @@
       ],
       "properties": {
         "agents": {
-          "description": "The host accounts the reviewer agent posts from. An approver that is none of these, no bot and not the author counts as a person.",
+          "description": "The host accounts the reviewer agent posts from. An approver that is none of these, not the approver_bot, no bot and not the author counts as a person.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -210,6 +210,11 @@
         },
         "architect": {
           "description": "The host account of the person who decides every checkpoint (1, 2, 3 and 5): they approve the pull request from branch checkpoint/<n>, or request changes with the reason; at checkpoint 5 on behalf of the customer. The agent merges only after their approval (record_checkpoint_tool), and CI checks every checkpoint merge against it (UNAPPROVED_MERGE).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
+        },
+        "approver_bot": {
+          "description": "The host account the approver_bot posts from, when the product lets it decide in the person's place (approver_bot_config.yaml): its approval never counts as a person's; it stands in for one only where its decision record, its mode and the product allow (verify_approver_bot_decisions_gate). One account of its own, never the author's, the reviewer agent's or a person's.",
           "type": "string",
           "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
         }

@@ -5,6 +5,11 @@ reads qf.yaml at the product root, checks it against qf.v1 and resolves every
 path under the root, so no gate depends on the agent to find its inputs. A
 missing or invalid file is a ConfigError, which a gate turns into a finding and
 fails closed on.
+
+It also reads approver_bot_config.yaml, how far the approver_bot may decide in
+the person's place (approver_bot_config.v1): without the file the person
+decides everything; an invalid one is a ConfigError (INVALID_APPROVER_BOT_CONFIG),
+and whoever reads it lets the person decide.
 """
 
 from __future__ import annotations
@@ -16,9 +21,19 @@ from tools.emit_findings_tool import Finding
 from tools.read_yaml_blocks_tool import YamlReadError, read_yaml_file
 from tools.validate_contract_tool import validate
 
-__all__ = ["CONFIG_FILE", "ConfigError", "ProductConfig", "read_product_config"]
+__all__ = [
+    "APPROVER_BOT_CONFIG_FILE",
+    "CONFIG_FILE",
+    "ApproverBotConfig",
+    "ConfigError",
+    "ProductConfig",
+    "read_approver_bot_config",
+    "read_product_config",
+]
 
 CONFIG_FILE = "qf.yaml"
+APPROVER_BOT_CONFIG_FILE = "approver_bot_config.yaml"
+PERSON_DECIDES = "person_decides"
 
 
 class ConfigError(Exception):
@@ -62,6 +77,7 @@ class ProductConfig:
     review_agents: tuple[str, ...] = ()
     review_people: tuple[str, ...] = ()  # the people CI calls in for a person's review
     review_architect: str = ""  # who decides every checkpoint, on the host
+    review_approver_bot: str = ""  # the approver_bot's host account; "": none
     customer: str = ""  # on whose behalf the architect accepts a release
     config_items: tuple[str, ...] = ()  # the product's own, added to the framework's
     urgent_approvers: tuple[str, ...] = ()
@@ -122,10 +138,60 @@ def read_product_config(root: Path) -> ProductConfig:
         review_agents=tuple(data["review"]["agents"]),
         review_people=tuple(data["review"]["people"]),
         review_architect=data["review"]["architect"],
+        review_approver_bot=data["review"].get("approver_bot", ""),
         customer=data["customer"],
         config_items=tuple(data.get("config_items") or ()),
         urgent_approvers=tuple(data["urgent_approvers"]),
         change_approvers=tuple(data["change_approvers"]),
         escalate_after_days=data["escalate_after_days"],
         plugins=dict(data.get("plugins") or {}),
+    )
+
+
+@dataclass(frozen=True)
+class ApproverBotConfig:
+    """approver_bot_config.yaml; present False: no file, the person decides everything."""
+
+    product_class: str = "standard"
+    allowed_modes: tuple[str, ...] = (PERSON_DECIDES,)
+    memory: str = "links_only"
+    present: bool = False
+
+    @property
+    def critical(self) -> bool:
+        return self.product_class == "critical"
+
+    def allows(self, mode: str) -> bool:
+        """Whether a session may run in this mode: never beyond person_decides on a
+        critical product."""
+        if self.critical:
+            return mode == PERSON_DECIDES
+        return mode in self.allowed_modes
+
+
+def read_approver_bot_config(root: Path) -> ApproverBotConfig:
+    """The product's approver_bot settings; ConfigError when the file breaks its contract."""
+    file = Path(root) / APPROVER_BOT_CONFIG_FILE
+    if not file.is_file():
+        return ApproverBotConfig()
+    try:
+        data = read_yaml_file(file)
+    except YamlReadError as err:
+        raise ConfigError(
+            "INVALID_APPROVER_BOT_CONFIG", err.line, f"Not valid YAML: {err.message}."
+        ) from err
+    violations = validate(data, "approver_bot_config")
+    if violations:
+        first = violations[0]
+        raise ConfigError(
+            "INVALID_APPROVER_BOT_CONFIG",
+            None,
+            f"{APPROVER_BOT_CONFIG_FILE} breaks approver_bot_config.v1 at "
+            f"'{first.path or 'the file'}': {first.message}.",
+        )
+    return ApproverBotConfig(
+        data["product_class"],
+        tuple(data["approver_bot_allowed_modes"]),
+        data["approver_bot_memory"],
+        True,
     )

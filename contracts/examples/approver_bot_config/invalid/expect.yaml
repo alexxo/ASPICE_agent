@@ -1,0 +1,2 @@
+without-person-decides.yaml: {path: "approver_bot_allowed_modes", keyword: contains}
+unknown-class.yaml: {path: "product_class", keyword: enum}

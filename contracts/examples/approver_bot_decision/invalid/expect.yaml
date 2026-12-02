@@ -1,0 +1,2 @@
+approval-without-sources.yaml: {path: "sources", keyword: minItems}
+person-decides-mode.yaml: {path: "mode", keyword: enum}

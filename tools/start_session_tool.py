@@ -136,6 +136,7 @@ STAGES = {  # the stage each session works for: its rules, its cost
     "describe_tests": "quality_assurance",
     "describe_design": "quality_assurance",
     "expect_cases": "quality_assurance",
+    "approver_bot": "quality_assurance",
 }
 SECRETS = (HOST_TOKEN, "GH_TOKEN")  # never in a session the author's side starts
 LOGS = Path(".qf") / "sessions"

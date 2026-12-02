@@ -92,6 +92,25 @@ def test_no_decision_of_the_architect_waits(product, tmp_path):
     assert merged == []
 
 
+@pytest.mark.parametrize(("modes", "merges"), [("all", True), ("routine", False)])
+def test_the_approver_bot_in_mode_all_stands_in_for_the_architect(product, tmp_path, modes, merges):
+    """At checkpoints 1 to 3 its valid decision is the architect's, in mode bot_decides_all only."""
+    import subprocess
+
+    from test_verify_approver_bot_decisions_gate import ALL, ROUTINE, decision, with_bot
+
+    with_bot(product, modes=ALL if modes == "all" else ROUTINE)
+    git = ["git", "-C", str(product), "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    subprocess.run([*git, "commit", "-qam", "chore: the approver_bot"], check=True)
+    head = git_head(product)
+    step, merged, _ = _checkpoint(tmp_path, product, decision(head, "bot_decides_all"))
+    if merges:
+        assert step.decide() == head and merged == [(HOST_REPO, 7, head)]
+    else:
+        with pytest.raises(Waiting):
+            step.decide()
+
+
 def test_an_approval_of_an_older_head_waits(product, tmp_path):
     step, merged, _ = _checkpoint(tmp_path, product, review(ARCHITECT, "0" * 40))
     with pytest.raises(Waiting):

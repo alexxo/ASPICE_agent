@@ -1,0 +1,6 @@
+mode: bot_decides_routine
+head: 9e9bdab000000000000000000000000000000000
+verdict: approve
+reason: Looks fine.
+sources: []
+model: claude

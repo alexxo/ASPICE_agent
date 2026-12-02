@@ -580,6 +580,57 @@ the person the setup works. No row: ask the person what the status line under
 the prompt shows; `cost not recorded: <reason>` names what to fix, and the
 guide's *When something goes wrong* says how. Check again after the fix.
 
+### The approver_bot — optional, on a product that is not critical
+
+Only if the person wants an agent to take some of their decisions. Nothing
+depends on it; without it the person decides everything, as before. Tell the
+person what it is: an agent of its own — its own GitHub account, its own chat,
+any LLM they choose — that decides in their place only within the modes they
+allow, and never the red lines: the architecture, the settings, a weakened
+test, the results, the release. On a critical product (harm to people, money,
+safety or the law) it never runs.
+
+The agent prepares one pull request; the person does the rest:
+
+1. *The agent:* copy `.framework/templates/approver_bot_config.yaml` to the
+   product root and set `product_class` as the person says; add
+   `review.approver_bot: <its account>` to `qf.yaml`; draft
+   `docs/approver_bot_intent-brief.md` — one ```` ```yaml approver_bot_intent_brief ````
+   block (`approver_bot_intent_brief.v1`): the purpose, the priorities with an
+   example each, the red lines and what the person always decides — from the
+   wishes, the requirements, the answers to their questions and the decision
+   records. The person corrects the brief and approves the pull request: it
+   changes the settings, so only they can.
+2. *The person:* create the approver_bot's GitHub account, as for the
+   reviewer-bot (step 3): its own e-mail, **write** access, a token for the
+   product's repository, saved as
+   `~/.aspice_agent_secrets/approver_bot_github_token/<owner>`.
+3. *The person:* with `approver_bot_memory: links_and_rag`, the local
+   embeddings, once per machine — macOS `brew install ollama`, then
+   `ollama serve` and `ollama pull nomic-embed-text` (Linux and Windows:
+   https://ollama.com/download). With `links_only`, nothing.
+4. *The person:* the chat's line in `~/.aspice_agent_secrets/.env`, with the
+   rights its runbook needs and no more — with Claude:
+
+```sh
+QF_COMMAND_TO_START_APPROVER_BOT_SESSION=claude {prompt} --permission-mode dontAsk --allowedTools "Read(//**),Bash(gh pr diff *),Bash(gh pr view *),Bash(python */.framework/tools/run_approver_bot_session_tool.py *),Bash(python3 */.framework/tools/run_approver_bot_session_tool.py *),Bash(python */.framework/tools/recall_approver_bot_memory_tool.py *),Bash(python3 */.framework/tools/recall_approver_bot_memory_tool.py *)"
+```
+
+5. *The person:* once a working day, in a terminal of its own, in the product
+   folder (with Ollama running when the memory uses it):
+
+```sh
+python .framework/tools/run_approver_bot_session_tool.py --root .
+```
+
+   It asks which mode to run in, among those the file allows. Start with
+   `bot_proposes_person_decides`: it posts its verdict with the records it
+   rests on, and you approve. Once its verdicts match yours, add
+   `bot_decides_routine` to `approver_bot_allowed_modes` in a pull request you
+   approve, and later `bot_decides_all` (checkpoints 1 to 3). To take a
+   decision back, comment `/approver_bot-overrule <why>` on its pull request;
+   to keep one for yourself, `/approver_bot-ask-me`.
+
 ## Upgrading an existing product
 
 A product built with a framework before 5.0.0 keeps all its work: no gate and

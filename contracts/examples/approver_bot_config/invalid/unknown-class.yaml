@@ -1,0 +1,3 @@
+product_class: safety
+approver_bot_allowed_modes: [person_decides]
+approver_bot_memory: links_only

@@ -1,0 +1,5 @@
+product_class: standard
+approver_bot_allowed_modes:
+  - person_decides
+  - bot_proposes_person_decides
+approver_bot_memory: links_and_rag

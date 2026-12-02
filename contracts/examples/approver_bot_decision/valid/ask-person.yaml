@@ -1,0 +1,6 @@
+mode: bot_decides_all
+head: 9e9bdab000000000000000000000000000000000
+verdict: ask_person
+reason: No record says whether CSV or XLSX comes first.
+sources: []
+model: codex

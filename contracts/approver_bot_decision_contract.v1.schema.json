@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "approver_bot_decision_contract.v1",
+  "title": "approver_bot_decision.v1",
+  "description": "One decision the approver_bot took on a pull request's head, in the person's place or as a proposal: a fenced yaml approver_bot_decision block in its review on the host, written by run_approver_bot_session_tool --decide. Gates read it, never a file the agent could write.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mode",
+    "head",
+    "verdict",
+    "reason",
+    "sources",
+    "model"
+  ],
+  "properties": {
+    "mode": {
+      "description": "The mode the session ran in, chosen by the person at its start.",
+      "enum": [
+        "bot_proposes_person_decides",
+        "bot_decides_routine",
+        "bot_decides_all"
+      ]
+    },
+    "head": {
+      "description": "The pull request's head the decision is about.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "verdict": {
+      "description": "approve, request_changes (with the reason), or ask_person when no record answers it or it touches a red line.",
+      "enum": [
+        "approve",
+        "request_changes",
+        "ask_person"
+      ]
+    },
+    "reason": {
+      "description": "Why, in one or two sentences, from the sources.",
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "description": "The records the decision rests on, each with why it was read: 'linked: <what links it>' or 'similar: <score>'.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "why"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "model": {
+      "description": "The LLM the session ran on, as its command names it.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "approve"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "sources": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
+}

@@ -45,12 +45,14 @@ always_gates:
   - verify_required_checks_gate
   - check_framework_feedback_gate
   - verify_delivery_reviewed_gate
+  - verify_approver_bot_decisions_gate
   - check_commit_conventions_gate
   - verify_history_kept_gate
 
 host_gates:
   - verify_framework_integrity_gate
   - verify_delivery_reviewed_gate
+  - verify_approver_bot_decisions_gate
 
 stages:
   - id: diagram

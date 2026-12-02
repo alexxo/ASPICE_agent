@@ -27,7 +27,10 @@ that head (post_checkpoint_review_tool) exists — for the results, once the
 tree's verification report is written — has every item answered yes
 (REVIEW_ITEMS_UNANSWERED), and was not changed after the approval
 (REVIEW_CHANGED_AFTER_APPROVAL). A person is an approver that is no declared
-agent, no bot and not the author. After the merge, the files are not classified
+agent, not the approver_bot (qf.yaml review.approver_bot), no bot and not the
+author. The approver_bot stands in for the person only where
+verify_approver_bot_decisions_gate's rules allow it — its decision record
+then answers the review's items. After the merge, the files are not classified
 again — the gates check before the merge proved them (GATES_NOT_PASSED) — so a
 merged pull request needs a person for the architecture, the product's
 settings, or its review record's request and disputes.
@@ -36,7 +39,9 @@ A checkpoint decision (checkpoints 1, 2, 3 and 5) is given on the host: a
 pull request from branch checkpoint/<n> waits until qf.yaml review.architect
 approves its head (MISSING_PERSON_APPROVAL), and the latest merge of every
 checkpoint the history holds — the record the approval gates read — merged a
-head the architect approved on that pull request (UNAPPROVED_MERGE). A merge
+head the architect approved on that pull request (UNAPPROVED_MERGE); at
+checkpoints 1 to 3 the approver_bot may stand in for the architect in mode
+bot_decides_all. A merge
 without it counts once a later pull request of that checkpoint is approved and
 merged: revert, and bring the work again.
 
@@ -68,6 +73,7 @@ if __package__ in (None, ""):  # run as a script: make the framework's packages 
 
 from dataclasses import replace
 
+from gates.sup.verify_approver_bot_decisions_gate import stands_in  # noqa: E402
 from gates.sup.verify_required_checks_gate import GATES_JOB, gates_job  # noqa: E402
 from tools.classify_pull_request_tool import (  # noqa: E402
     Classification,
@@ -236,6 +242,10 @@ def _checkpoints(config: ProductConfig, host: Host, repo: str) -> list[Finding]:
         approvers = {r.author for r in pull.approvals()} if pull else set()
         if pull is not None and pull.head == merge.head and architect in approvers:
             continue
+        if pull is not None and pull.head == merge.head:
+            stood_in, _why = stands_in(config, pull, None, n)
+            if stood_in:
+                continue
         findings.append(
             Finding(
                 "UNAPPROVED_MERGE",
@@ -307,7 +317,8 @@ def _reviewed(config: ProductConfig, repo: str, pull: PullRequest) -> list[Findi
                 )
             )
     review = person_review(config, pull, record)
-    people = [r for r in approvals if r.author not in agents and not r.bot]
+    bot = config.review_approver_bot
+    people = [r for r in approvals if r.author not in agents and r.author != bot and not r.bot]
     if record is not None and not pull.merged:
         gaps = _record_gaps(review, record, config.root)
         if gaps:
@@ -333,10 +344,16 @@ def _reviewed(config: ProductConfig, repo: str, pull: PullRequest) -> list[Findi
         ]
         findings += _expected_findings(review, record, where)
     checkpoint = checkpoint_of(pull.branch)
+    stood_in = False
+    if checkpoint is not None and not people:
+        stood_in = stands_in(config, pull, review, checkpoint)[0]
+    elif review.needed and not people:
+        stood_in = stands_in(config, pull, review)[0]
     if (
         checkpoint is not None
         and not pull.merged
         and config.review_architect not in {r.author for r in people}
+        and not stood_in
     ):
         behalf = f" on behalf of {config.customer}" if checkpoint == 5 else ""
         findings.append(
@@ -349,7 +366,7 @@ def _reviewed(config: ProductConfig, repo: str, pull: PullRequest) -> list[Findi
                 "changes with the reason; it waits at the delivery desk until they do.",
             )
         )
-    elif review.needed and not people:
+    elif review.needed and not people and not stood_in:
         why = f" (why: {headline(review.brief)})" if review.brief else ""
         findings.append(
             Finding(
@@ -361,7 +378,7 @@ def _reviewed(config: ProductConfig, repo: str, pull: PullRequest) -> list[Findi
                 "delivery desk until they do.",
             )
         )
-    if review.needed and record is not None:
+    if review.needed and record is not None and not stood_in:
         findings += _answers(config, repo, pull, review, record, people)
     return findings
 

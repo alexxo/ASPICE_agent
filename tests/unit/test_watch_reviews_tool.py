@@ -170,6 +170,36 @@ def test_a_session_ending_without_a_review_is_a_banner(watcher):
     assert "STOPPED:" in log.read_text()
 
 
+def test_a_stop_is_kept_for_the_approver_bot_and_retried_once_at_its_request(watcher):
+    """D123 A: the approver_bot sees each stop and may ask for one retry per head."""
+    w, host, shown, _ = watcher
+    w.command = _speaks("STOPPED: no answer.")
+    w.once()
+    kept = w.config.root / ".qf/reviews/stopped" / f"7-{'7' * 40}.yaml"
+    assert "retried: false" in kept.read_text()
+    retry = w.config.root / ".qf/reviews/retry" / f"7-{'7' * 40}"
+    retry.parent.mkdir(parents=True)
+    retry.write_text("approver_bot\n")
+    w.once()
+    assert w.reviews == 2 and "reviewed again at the approver_bot's request" in "\n".join(shown)
+    assert "retried: true" in kept.read_text()
+    retry.write_text("approver_bot\n")
+    w.once()
+    assert w.reviews == 2 and shown[-1].endswith("retried once already: you decide")
+
+
+def test_no_retry_at_the_approver_bots_request_while_reviews_are_paused(watcher):
+    w, host, shown, _ = watcher
+    w.command = _speaks("STOPPED: no answer.")
+    w.once()
+    w.paused = True
+    retry = w.config.root / ".qf/reviews/retry" / f"7-{'7' * 40}"
+    retry.parent.mkdir(parents=True)
+    retry.write_text("approver_bot\n")
+    w.once()
+    assert w.reviews == 1 and "reviews are paused: you decide" in shown[-1]
+
+
 def test_a_refused_token_says_to_make_a_new_one(watcher):
     w, host, shown, _ = watcher
     w.command = _speaks("GitHub refused /repos/acme/login: HTTP 401")

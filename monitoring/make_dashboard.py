@@ -233,6 +233,7 @@ KIND_COLOURS = {  # the sessions of tools/start_session_tool.py, and the person'
     "describe_tests": "#F6A600",
     "describe_design": "#B3446C",
     "expect_cases": "#DCD300",
+    "approver_bot": "#882D17",
 }
 STAGE_COLOURS = {  # the stages the started sessions work for: the only ones with cost
     "requirements": "#8DB600",

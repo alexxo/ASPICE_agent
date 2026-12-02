@@ -35,6 +35,20 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+### Added
+
+- **The approver_bot: an agent that decides in the person's place** (D98–D123, all confirmed by Alex on 2026-12-01/02). On a product that is not critical, the person may let an agent of its own take some of their decisions, in a mode they choose when its chat starts: `person_decides`, `bot_proposes_person_decides` (it posts its verdict with the records; the person approves), `bot_decides_routine` (the routine questions of what is wanted: disputed findings, open design questions, the reviewer agent's request on a meaning or the scope; one retry of a stopped review), `bot_decides_all` (also checkpoints 1 to 3). Never the red lines, in any mode: a critical product, the architecture, the settings (`qf.yaml`, `.gitmodules`, `approver_bot_config.yaml`), a weakened test, the results (checkpoint 4), the release (checkpoint 5), the reviewer agent's request on a rating, the irreversible or the unverifiable. Opt-in: without `approver_bot_config.yaml` the person decides everything, as before.
+  - `approver_bot_config.yaml` (`approver_bot_config.v1`): `product_class`, `approver_bot_allowed_modes`, `approver_bot_memory` — a settings file only a person's review changes. `qf.yaml review.approver_bot`: its own account, never counted as a person.
+  - `tools/run_approver_bot_session_tool.py`: the launcher asks the mode before any LLM starts, runs the chat from `QF_COMMAND_TO_START_APPROVER_BOT_SESSION` in `~/.aspice_agent_secrets/.env` with the token from `~/.aspice_agent_secrets/approver_bot_github_token/`, fresh after ten decisions, clean on a stop signal; `--next`, `--decide` (a comment wherever it may not stand in), `--request-retry`.
+  - Its memory: `tools/recall_approver_bot_memory_tool.py` hands each decision the records the change traces to, whole, then — with `links_and_rag` — the most similar passages of a local index (`tools/index_approver_bot_memory_tool.py`, `adapters/embed_approver_bot_memory_adapter.py`: Ollama `nomic-embed-text`, plain SQLite, search in Python, never committed). Too many linked records hand the decision to the person.
+  - `gates/sup/verify_approver_bot_decisions_gate.py` (always-on, host gate): APPROVER_BOT_NOT_INDEPENDENT, APPROVER_BOT_ON_CRITICAL, APPROVER_BOT_DECISION_INVALID, APPROVER_BOT_BEYOND_MODE, INVALID_APPROVER_BOT_CONFIG. `verify_delivery_reviewed_gate` and `record_checkpoint_tool` accept its approval exactly where this gate's rules allow; `/approver_bot-overrule` and `/approver_bot-ask-me` by a person take a decision back.
+  - The watcher keeps each stopped review in `.qf/reviews/stopped/` and honours one retry per head at the approver_bot's request, never while reviews are paused (D123 A).
+  - `agent/run_approver_bot_agent.md`, `skills/sup/decide_as_approver_bot_skill`, contracts `approver_bot_decision.v1` and `approver_bot_intent_brief.v1`, `templates/approver_bot_config.yaml`, QUICKSTART *The approver_bot*, the dashboard kind `approver_bot`, doc A.1.
+
+### Fixed
+
+- **A fourth account approving a pull request counted as a person.** An approval from any account that is no reviewer agent, no bot and not the author counted as a person's; `review.approver_bot` is now never counted as one.
+
 ## [5.5.5] - 2026-12-02
 
 A story that cites another design's decision no longer stops the review.
