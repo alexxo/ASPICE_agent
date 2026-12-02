@@ -35,6 +35,17 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.6.0] - 2026-12-02
+
+The approver_bot: on a product that is not critical, an agent of its own may decide in the person's place, within the modes they allow.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | optional |
+| Adopt the approver_bot: QUICKSTART *The approver_bot* (config file, brief, account, token, .env line, Ollama) | the product, the person | optional |
+
 ### Added
 
 - **The approver_bot: an agent that decides in the person's place** (D98–D123, all confirmed by Alex on 2026-12-01/02). On a product that is not critical, the person may let an agent of its own take some of their decisions, in a mode they choose when its chat starts: `person_decides`, `bot_proposes_person_decides` (it posts its verdict with the records; the person approves), `bot_decides_routine` (the routine questions of what is wanted: disputed findings, open design questions, the reviewer agent's request on a meaning or the scope; one retry of a stopped review), `bot_decides_all` (also checkpoints 1 to 3). Never the red lines, in any mode: a critical product, the architecture, the settings (`qf.yaml`, `.gitmodules`, `approver_bot_config.yaml`), a weakened test, the results (checkpoint 4), the release (checkpoint 5), the reviewer agent's request on a rating, the irreversible or the unverifiable. Opt-in: without `approver_bot_config.yaml` the person decides everything, as before.
