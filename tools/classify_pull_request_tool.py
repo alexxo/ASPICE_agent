@@ -144,8 +144,9 @@ def review_record(body: str) -> tuple[dict | None, str | None]:
 
 def unsourced(config: ProductConfig, stories) -> list[str]:
     """Each story step whose source is not in its design, in words: a message of
-    the design's sequence diagram, a unit of the design, or a decision its
-    document names (D3, ADR-0002)."""
+    the design's sequence diagram, a unit of the design, a decision its document
+    names (D3, ADR-0002), or one another design's document names
+    (decision:<design>/<label>, as the stories prompt asks)."""
     from adapters.read_archify_diagram_adapter import read_archify_diagrams
     from tools.read_unit_markers_tool import design_units
 
@@ -171,12 +172,20 @@ def unsourced(config: ProductConfig, stories) -> list[str]:
         for number, step in enumerate(story["steps"], 1):
             for ref in step["source"]:
                 kind, _, name = ref.partition(":")
+                where = design
                 if kind == "decision":
-                    ok = re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text) is not None
+                    other, cited, label = name.partition("/")
+                    if cited:  # another design's decision, in that design's document
+                        where = other
+                        cited_doc = config.detailed_design_dir / f"{other}.md"
+                        words = cited_doc.read_text(encoding="utf-8") if cited_doc.is_file() else ""
+                    else:
+                        words, label = text, name
+                    ok = re.search(rf"(?<![\w-]){re.escape(label)}(?![\w-])", words) is not None
                 else:
                     ok = name in known.get(kind, set())
                 if not ok:
-                    found.append(f"'{story['story']}' step {number}: {ref} is not in {design}")
+                    found.append(f"'{story['story']}' step {number}: {ref} is not in {where}")
     return found
 
 

@@ -134,6 +134,22 @@ def test_a_story_step_must_name_what_its_design_has(product):
     ]
 
 
+def test_a_step_may_cite_another_designs_decision(product):
+    """D124: the stories prompt asks for decision:<design>/<label> (FB-6); the label
+    is looked up in that design's document, not in the story's own."""
+    other = product / "docs/design/web-app.md"
+    before = other.read_text() if other.is_file() else ""
+    other.write_text("- **D5 — a locked account shows a notice.**\n\n" + before)
+    step = {"text": "The notice is shown.", "source": ["decision:web-app/D5"]}
+    story = {"design": "auth-service", "story": "A locked account", "steps": [step]}
+    assert unsourced(read_product_config(product), [story]) == []
+    step["source"] = ["decision:web-app/D6", "decision:mailer/D5"]
+    assert unsourced(read_product_config(product), [story]) == [
+        "'A locked account' step 1: decision:web-app/D6 is not in web-app",
+        "'A locked account' step 1: decision:mailer/D5 is not in mailer",
+    ]
+
+
 def _committed_test(product):
     path = unit_path("auth-service", "count-failures", test=True)
     write_unit_test(product, "auth-service", "count-failures")

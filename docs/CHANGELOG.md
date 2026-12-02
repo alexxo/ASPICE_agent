@@ -35,6 +35,10 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A story step may cite another design's decision** (D124 A, follow-up of FB-6, alexxo/ASPICE_agent#24). 5.5.3 told the stories session to write `decision:<design>/<label>`, but the check still looked for that label in the story's own design and stopped the review (*a step names a source the design does not have: … decision:action-classifier/D5 is not in orchestrator*). The label is now looked up in the cited design's document.
+
 ## [5.5.4] - 2026-12-02
 
 The launcher and the watcher end cleanly at the end of the day.
