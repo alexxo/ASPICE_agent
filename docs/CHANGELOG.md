@@ -35,6 +35,16 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.5.4] - 2026-12-02
+
+The launcher and the watcher end cleanly at the end of the day.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | optional |
+
 ### Fixed
 
 - **The launcher and the watcher end cleanly on a stop signal** (D120 A). SIGTERM, e.g. from the person's end-of-day script, killed the launcher and left its Claude session running, and cut a running review off. Now the launcher ends its session as on a restart, kept for the agent's own resume, and starts none; the watcher starts no new session and gives a running one at most five minutes more, else it is a stopped review, reviewed again by the next watcher. QUICKSTART step 9 gives the end-of-day order: stop both, wait about 15 seconds for the last cost numbers, then stop the monitoring.
