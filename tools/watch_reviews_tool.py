@@ -25,6 +25,11 @@ REVIEWER CHANGED THE WORK, keeps the copy, and pauses every review until the
 person types R. After a review the session's records go to the product's
 .qf/reviews/ and the copy is removed; a stopped review keeps it.
 
+A stop signal (SIGTERM, e.g. the person's end-of-day script) ends the watcher
+cleanly: it starts no new session, gives a running one at most five minutes
+more to finish and post, then ends it as a stopped review, which the next
+watcher reviews again.
+
 Before each review it describes, for the person's review, the tests a person
 would review (agent/describe_tests_prompt.md), tells the changed designs as
 stories (agent/describe_design_prompt.md) and, with the results, lists the
@@ -90,6 +95,7 @@ import hashlib
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -130,6 +136,8 @@ WIDTH = 72
 TIMEOUT = 20 * 60  # seconds one review session may take: a limit for a stuck one
 PROGRESS = 5 * 60  # seconds between the lines saying a review is still running
 LIMIT_RETRY = 10 * 60  # seconds between tries of a head stopped by the agent's usage limit
+STOP_GRACE = 5 * 60  # seconds a running session may still take once a stop signal came
+LOOK = 10  # seconds between looks at a running session, for a stop signal
 SHOWN = 40  # files named in the reviewer's prompt; the rest counted
 LIMITED = re.compile(r"hit your (?:\w+ )?limit|usage limit", re.IGNORECASE)
 DESCRIBERS = {  # what is described -> the session that describes it
@@ -320,6 +328,9 @@ class Watcher:
     limited: dict = field(default_factory=dict)  # (number, head) -> when the usage limit stopped it
     opener: object = open_page  # address -> the address, saying whether it opened
     post: object = None  # (number, head, body[, event]) -> None, as the reviewer; None: the host
+    stopping: threading.Event = field(default_factory=threading.Event)  # a stop signal came
+    stop_grace: int = STOP_GRACE
+    look: int = LOOK
 
     def say(self, text: str) -> None:
         self.out(f"{datetime.now():%H:%M}  {text}")
@@ -327,6 +338,8 @@ class Watcher:
     def once(self) -> None:
         agents = set(self.config.review_agents)
         for (number, head), since in [] if self.paused else list(self.limited.items()):
+            if self.stopping.is_set():
+                return
             if self.clock() - since < LIMIT_RETRY:
                 continue
             pull = self.host.pull_request(self.repo, number)
@@ -336,7 +349,7 @@ class Watcher:
                 continue
             self.review(number, head)
         for number, head in [] if self.paused else due(self.host, self.repo, agents, self.done):
-            if self.paused:
+            if self.paused or self.stopping.is_set():
                 break
             self.done.add((number, head))
             self.review(number, head)
@@ -735,6 +748,8 @@ class Watcher:
     ) -> tuple[str, bool]:
         """A session's answer, and whether it ran out of time; a line every few
         minutes says it is still running. Its cost goes to the ledger."""
+        if self.stopping.is_set():
+            return "The watcher is stopping: no session started.", True
         began = time.monotonic()
         env = labelled(env, kind, number, self.config.root)
         output, timed_out = self._wait(argv, cwd, env, number, head)
@@ -759,21 +774,27 @@ class Watcher:
             stderr=subprocess.STDOUT,
             text=True,
         )
-        waited = 0
+        waited, said, limit = 0, 0, self.timeout
         while True:
-            step = min(self.progress, self.timeout - waited)
+            if self.stopping.is_set() and limit > waited + self.stop_grace:
+                limit = waited + self.stop_grace
+                self.say(
+                    f"#{number} head {head[:7]}: stop signal: this session may take "
+                    f"{_duration(self.stop_grace)} more, then the watcher ends"
+                )
+            step = min(self.progress - (waited - said), self.look, limit - waited)
             try:
                 output, _ = process.communicate(timeout=step)
                 return output or "", False
             except subprocess.TimeoutExpired:
                 waited += step
-                if waited >= self.timeout:
-                    process.kill()
+                if waited >= limit:
+                    _end(process)
                     output, _ = process.communicate()
                     return output or "", True
-                minutes = waited / 60
-                shown = f"{minutes:g} min" if minutes >= 1 else f"{waited} s"
-                self.say(f"#{number} head {head[:7]}: still reviewing ({shown})")
+                if waited - said >= self.progress:
+                    said = waited
+                    self.say(f"#{number} head {head[:7]}: still reviewing ({_duration(waited)})")
 
     def retry(self) -> None:
         self.paused = False
@@ -785,6 +806,20 @@ class Watcher:
         lines = [f"Today: {self.reviews} review session(s), {len(self.stopped)} stopped"]
         lines += [f"  still stopped: #{s.number} ({s.why})" for s in self.stopped.values()]
         return "\n".join(lines)
+
+
+def _duration(seconds: int) -> str:
+    minutes = seconds / 60
+    return f"{minutes:g} min" if minutes >= 1 else f"{seconds} s"
+
+
+def _end(process) -> None:
+    """End a session: the stop signal first, which keeps its transcript."""
+    process.terminate()
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        process.kill()
 
 
 def _unpack(root: Path, number: int, head: str, into: Path) -> bool:
@@ -1187,9 +1222,11 @@ def main(argv: list[str] | None = None) -> int:
                 retry.set()
 
     threading.Thread(target=listen, daemon=True).start()
+    stopping = watcher.stopping
+    signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     started = framework_version()
     try:
-        while True:
+        while not stopping.is_set():
             try:
                 if retry.is_set():
                     retry.clear()
@@ -1198,16 +1235,18 @@ def main(argv: list[str] | None = None) -> int:
             except HostError as err:
                 watcher.say(f"GitHub could not be read: {err}")
             now = framework_version()
-            if started and now and now > started and not watcher.paused:
+            if started and now and now > started and not (watcher.paused or stopping.is_set()):
                 watcher.say(f"The framework moved to {'.'.join(map(str, now))}: restarting from it")
                 print("\n" + watcher.summary(), flush=True)
                 restart()
                 return 0
             if args.once:
                 break
-            time.sleep(args.interval)
+            stopping.wait(args.interval)
     except KeyboardInterrupt:
         pass
+    if stopping.is_set():
+        watcher.say("Stop signal: no new review starts; the watcher ends")
     print("\n" + watcher.summary())
     return 0
 

@@ -26,6 +26,10 @@ any key to stay. A key stops the launcher, the ended session kept for the
 agent's own resume (claude --resume); otherwise the fresh session starts. A
 session the person ends themselves, with no marker, stops the launcher too.
 
+A stop signal (SIGTERM, e.g. the person's end-of-day script) ends the launcher
+cleanly: it ends the running session as on a restart, which keeps it for the
+agent's own resume, and starts no new one.
+
 The session carries the product's label for the cost dashboard, qf.product,
 the product's repository name (D88), whatever the person's shell profile says.
 
@@ -43,6 +47,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -201,8 +206,10 @@ def run(
     out=print,
     grace: int = GRACE,
     countdown: int = COUNTDOWN,
+    stopping: Callable[[], bool] = lambda: False,
 ) -> int:
-    """Run orchestrator sessions until the person ends one or chooses to stay."""
+    """Run orchestrator sessions until the person ends one or chooses to stay, or a
+    stop signal comes."""
     config = read_product_config(root)
     command = orchestrator_command(read_env(config.root / AUTHOR_ENV))
     framework = config.framework_dir.relative_to(config.root).as_posix()
@@ -213,15 +220,19 @@ def run(
     while True:
         marker.unlink(missing_ok=True)
         child = start(command(prompt), cwd=config.root, env=session_env)
-        while child.poll() is None and not marker.exists():
+        while child.poll() is None and not marker.exists() and not stopping():
             sleep(POLL)
+        if stopping():
+            return _stopped(child, marker, out)
         if not marker.exists():
             return 0
         pull_request = marker.read_text(encoding="utf-8").split(":")[-1].strip()
         waited = 0
-        while child.poll() is None and waited < grace:
+        while child.poll() is None and waited < grace and not stopping():
             sleep(POLL)
             waited += POLL
+        if stopping():
+            return _stopped(child, marker, out)
         notify(f"{product}: PR #{pull_request} merged, a fresh session starts in {countdown} s")
         stop(child)
         marker.unlink(missing_ok=True)
@@ -232,6 +243,16 @@ def run(
         if key_pressed(countdown):
             out("Staying: no new session. The ended one is kept: resume it with your agent.")
             return 0
+        if stopping():
+            return _stopped(child, marker, out)
+
+
+def _stopped(child, marker: Path, out) -> int:
+    """A stop signal came: the session ends as on a restart, and no new one starts."""
+    stop(child)
+    marker.unlink(missing_ok=True)
+    out("Stop signal: the session ended and no new one starts. Resume it with your agent.")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -255,7 +276,9 @@ def main(argv: list[str] | None = None) -> int:
         # The session reads Ctrl+C itself; the launcher must not die under it. A
         # handler, unlike SIG_IGN, is not inherited by the session's command.
         signal.signal(signal.SIGINT, lambda *_: None)
-        return run(args.root)
+        stopping = threading.Event()
+        signal.signal(signal.SIGTERM, lambda *_: stopping.set())
+        return run(args.root, stopping=stopping.is_set)
     except (RestartError, SessionError, ConfigError) as err:
         print(str(err), file=sys.stderr)
         return 2

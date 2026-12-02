@@ -1,6 +1,8 @@
 """tools/watch_reviews_tool.py — the reviewer starts on its own; a stop is impossible to miss."""
 
 import sys
+import threading
+import time
 from dataclasses import replace
 
 import pytest
@@ -204,6 +206,30 @@ def test_a_long_review_says_it_is_alive_and_a_stuck_one_stops(watcher):
     ]
     assert "The session ran longer than 0 minutes." in shown[-1]
     assert notes == ["Review stopped: #7"]
+
+
+def test_a_stop_signal_starts_no_new_review(watcher):
+    """D120: once the end-of-day script sent its signal, no session starts."""
+    w, host, shown, notes = watcher
+    started = []
+    w.command = lambda prompt: started.append(prompt) or [sys.executable, "-c", "pass"]
+    w.stopping.set()
+    w.once()
+    assert started == [] and w.reviews == 0
+
+
+def test_a_stop_signal_gives_a_running_review_a_last_while_then_ends_it(watcher):
+    w, host, shown, notes = watcher
+    w.progress, w.timeout, w.look, w.stop_grace = 100, 100, 1, 1
+    w.command = lambda prompt: [sys.executable, "-c", "import time; time.sleep(30)"]
+    timer = threading.Timer(0.5, w.stopping.set)
+    timer.start()
+    began = time.monotonic()
+    w.once()
+    timer.join()
+    assert time.monotonic() - began < 10
+    assert any("stop signal: this session may take 1 s more" in line for line in shown)
+    assert list(w.stopped) == [(7, "7" * 40)]
 
 
 def test_a_usage_limit_is_tried_again_on_its_own(watcher):

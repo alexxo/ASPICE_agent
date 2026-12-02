@@ -468,7 +468,8 @@ appears, the session ends, and the window shows *PR #n merged. A fresh session
 starts in 15 s. Press any key to stay.* The fresh session reads the feature
 document first and goes on where the last one stopped; a key keeps the ended
 session for the agent's own resume (`claude --resume`) and starts none. A
-session the person ends themselves stops the launcher.
+session the person ends themselves stops the launcher, and so does a stop
+signal (SIGTERM): it ends the session as on a restart and starts none.
 
 From here the ASPICE Agent leads, stage by stage, starting with the customer's
 wishes. Tell the person how the work runs from now on:
@@ -509,6 +510,15 @@ wishes. Tell the person how the work runs from now on:
   summary. Without the watcher, the developer starts the reviewer by hand: a
   second session with the token in `QF_HOST_TOKEN` and `GH_TOKEN`, asked to follow
   `.framework/agent/run_reviewer_agent.md` for that pull request.
+- **End of the day**, in this order: send the launcher and the watcher a
+  stop signal — macOS and Linux: `pkill -TERM -f run_orchestrator_session_tool`
+  and `pkill -TERM -f watch_reviews_tool`, as the user that runs them (step 8);
+  Windows: end the session in its window, Ctrl+C in the watcher's. The
+  launcher ends its session, kept for the agent's own resume; the watcher
+  starts no new review and gives a running one at most five minutes more,
+  else it is reviewed again tomorrow. Then wait about 15 seconds, so the
+  last cost numbers reach the monitoring (step 10), and only then stop its
+  container and whatever else the day started.
 - **reviewer** is called only where they can judge: CI posts the review in
   plain words as a comment and mentions them, and the agent opens it on its
   computer. On each feature's last pull request (the software tests) it is

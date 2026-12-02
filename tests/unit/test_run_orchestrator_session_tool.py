@@ -118,7 +118,7 @@ class FakeSession:
         self.code = -9
 
 
-def _launch(root, sessions, keys, env=None):
+def _launch(root, sessions, keys, env=None, stopping=lambda: False):
     started, notes, lines = [], [], []
 
     def start(argv, cwd, env):
@@ -133,6 +133,7 @@ def _launch(root, sessions, keys, env=None):
         key_pressed=lambda seconds: keys.pop(0),
         sleep=lambda seconds: None,
         out=lines.append,
+        stopping=stopping,
     )
     return code, started, notes, lines
 
@@ -162,6 +163,36 @@ def test_a_session_the_person_ends_stops_the_launcher(tmp_path):
     (root / MARKER).write_text("pull_request: 1\n", encoding="utf-8")  # an old one
     code, started, notes, _ = _launch(root, [FakeSession(root, asks=False)], keys=[])
     assert code == 0 and len(started) == 1 and notes == []
+
+
+class RunningSession(FakeSession):
+    """A session that runs until it is ended."""
+
+    def poll(self):
+        self.polls += 1
+        return self.code
+
+
+def test_a_stop_signal_ends_the_session_and_starts_no_new_one(tmp_path):
+    """D120: the end-of-day script stops the launcher; the session is kept for resume."""
+    root = _product(tmp_path)
+    session = RunningSession(root, asks=False)
+    code, started, notes, lines = _launch(
+        root, [session], keys=[], stopping=lambda: session.polls >= 2
+    )
+    assert code == 0 and len(started) == 1 and session.stopped and notes == []
+    assert lines == [
+        "Stop signal: the session ended and no new one starts. Resume it with your agent."
+    ]
+
+
+def test_a_stop_signal_in_the_countdown_starts_no_fresh_session(tmp_path):
+    root = _product(tmp_path)
+    first = FakeSession(root, asks=True)
+    code, started, _, lines = _launch(root, [first], keys=[False], stopping=lambda: first.stopped)
+    assert code == 0 and len(started) == 1
+    assert lines[-1].startswith("Stop signal:")
+    assert not (root / MARKER).exists()
 
 
 @pytest.mark.parametrize("found", ["wp_publisher", "started-by-hand"])
