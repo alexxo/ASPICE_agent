@@ -140,6 +140,25 @@ def test_a_review_on_an_unchanged_head_reuses_its_commits_runs(repo_root):
     assert keep["if"].startswith("always()")
 
 
+def test_a_new_commit_reuses_the_red_runs_of_earlier_commits(repo_root):
+    """D125: only the red runs (.qf/runs/commit-<sha>, one per commit, never
+    stale) come from the branch's earlier runs; the suite runs never do."""
+    steps = yaml.safe_load((repo_root / TEMPLATE).read_text())["jobs"]["gates"]["steps"]
+    names = [s.get("name") for s in steps]
+    restore = steps[names.index("Restore the red runs of earlier commits")]
+    keep = steps[names.index("Keep the red runs for later commits")]
+    assert names.index("Restore the runs kept for this commit") < names.index(restore["name"])
+    assert names.index(restore["name"]) < names.index("Write the verification report")
+    assert names.index(keep["name"]) > names.index("Quality gates")
+    assert restore["with"] == {
+        "path": ".qf/runs/commit-*",
+        "key": "qf-red-runs-${{ github.sha }}",
+        "restore-keys": "qf-red-runs-",
+    }
+    assert keep["with"] == {"path": ".qf/runs/commit-*", "key": "qf-red-runs-${{ github.sha }}"}
+    assert keep["if"].startswith("always()")
+
+
 def test_runs_on_main_are_never_cancelled(repo_root):
     """A late run of a pull request must not overwrite a newer sign, but each push
     to main checks the commits it adds: those runs are never cancelled."""

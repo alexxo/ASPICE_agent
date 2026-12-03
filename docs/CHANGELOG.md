@@ -35,6 +35,19 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+A push to a pull request no longer runs the red runs of its earlier commits again.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+| Copy the two steps *Restore the red runs of earlier commits* and *Keep the red runs for later commits* from `templates/github/quality_gates.yml`, where the template has them (a code owner's change) | `.github/workflows/quality_gates.yml` | required: CI_FILE_NOT_TEMPLATE fails until the CI file keeps the template's steps |
+
+### Fixed
+
+- **Every push ran every red run again** (`templates/github/quality_gates.yml`). The runs kept in CI were keyed by the head alone, so each push to a pull request found none and `verify_test_first_gate` checked out and installed every test-only commit again: in Create_00, a unit pull request with 17 test commits took about 6 minutes per push, 5 of them red runs, against 1 minute for a review on the same head, also for a one-line design fix. The red runs (`.qf/runs/commit-<sha>`) now have a cache of their own, restored from the branch's earlier runs: a commit never changes, so its red run stays true, and only the new test commits run. The suite runs are still kept for the head alone. Quality doc § 5 unit stages rule 13; Appendix A.8 *A push does not repeat the red runs*. Origin: product report, 2026-12-03 (Create_00_Input_excel).
+
 ## [5.6.0] - 2026-12-02
 
 The approver_bot: on a product that is not critical, an agent of its own may decide in the person's place, within the modes they allow.

@@ -3215,7 +3215,9 @@ the product's own commands.
     again; ignored files stay out. In CI the product's workflow keeps that folder for the commit: a
     review submitted on a head already checked runs every gate again on the
     kept runs, not the suites; a new commit, and the main branch's own merge
-    commit, run everything afresh (FB-92).
+    commit, run every suite afresh (FB-92). A new commit of a pull request
+    still finds the red runs of its earlier commits, kept apart by commit:
+    a commit never changes, so only its new test commits run (D125).
 14. **Code files are named by the stack.** *stack.v2 code_files* (globs
     relative to *code_dir*); a file matching *code_files* and not the unit
     suite's *test_files* is code and needs a unit marker (MISSING_UNIT_MARKER),
@@ -5887,6 +5889,18 @@ label together.
   taken:* only the gates that read reviews, the rest from the last run's
   status (a status that can be stale or set by hand would decide part of the
   sign); no change (a third of CI time).
+- **A push does not repeat the red runs** (2026-12-03, Create_00; Alex D125
+  A). The kept runs were keyed by the head alone, so every push to a pull
+  request ran every red run again, each a fresh checkout and install: on a
+  unit pull request with 17 test commits, about 5 of a run's 6 minutes, also
+  for a one-line design fix (S 5, O 9, D 2 — 90). *Chosen:* the workflow
+  keeps the red runs (*.qf/runs/commit-&lt;sha&gt;*) in a cache of their own,
+  restored from the branch's earlier runs; the suite runs never are. Risk
+  kept: a red run whose unpinned dependency changed since — S 8, O 2, D 5 —
+  80, as before. *Not taken:* a shared install for the red runs (about 15 s
+  each after A; the red run could import the head's code instead of the
+  stub — S 8, O 4, D 8 — 256 — and the install is the stack's own command);
+  no change.
 
 - **A scan counts only when it finished** (2026-11-20, FB-7 of TBO-STUDIO;
   Alex D57 A). A scanner exits non-zero both when it finds something and when
