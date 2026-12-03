@@ -35,6 +35,8 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.7.0] - 2026-12-03
+
 A reviewer's approval covers only the head it read, a long review record can be posted, and four smaller fixes from Create_00.
 
 ### Migration
