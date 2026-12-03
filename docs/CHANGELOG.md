@@ -35,6 +35,8 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.6.1] - 2026-12-03
+
 A push to a pull request no longer runs the red runs of its earlier commits again.
 
 ### Migration
