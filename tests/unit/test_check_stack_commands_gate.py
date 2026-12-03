@@ -103,3 +103,15 @@ def test_failing_tests_are_not_this_gates_to_report(tmp_path):
     root = build_python_product(tmp_path)
     write_all_tests_and_stubs(root)  # stubs: every test fails, results are written
     assert _rules(root) == []
+
+
+def test_a_failure_shows_the_tools_lines_before_the_runners_notice():
+    """FB-7: Poetry prints its notice after the tool's error."""
+    from gates.swe.check_stack_commands_gate import _tail
+
+    output = "src/a.py:3:1: FURB167 use re.I\nFound 1 error.\n\nUsing python3.13 (3.13.1)\n"
+    shown = _tail(output)
+    assert "FURB167" in shown and shown.endswith("Using python3.13 (3.13.1)")
+    many = "\n".join(f"line {n}" for n in range(1, 31))
+    assert "the last 20 of 30 lines" in _tail(many) and "line 10\n" not in _tail(many)
+    assert _tail("one line") == "one line" and _tail("") == "no output"

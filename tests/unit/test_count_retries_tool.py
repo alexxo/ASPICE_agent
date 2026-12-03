@@ -3,13 +3,14 @@
 from agent.count_retries_tool import MAX_RETRIES, decide, record_attempt, reset
 
 PASS = [{"gate": "check_glossary_gate", "result": "pass", "findings": []}]
+AUTH = "src/auth_service/test_lockout.py"
 
 
-def _fail(n):
+def _fail(n, file="f.md"):
     finding = {
         "gate": "check_glossary_gate",
         "rule": "UNDEFINED_TERM",
-        "file": "f.md",
+        "file": file,
         "line": n,
         "message": f"attempt {n}",
     }
@@ -23,8 +24,8 @@ def test_three_retries_are_allowed():
 def test_each_component_counts_its_own_attempts(tmp_path):
     """Stages 5 and 6: one stuck component reaches the architect alone."""
     for n in range(1, 5):
-        record_attempt(tmp_path, "unit_tests", _fail(n), "auth-service")
-    record_attempt(tmp_path, "unit_tests", _fail(1), "billing")
+        record_attempt(tmp_path, "unit_tests", _fail(n, AUTH), "auth-service")
+    record_attempt(tmp_path, "unit_tests", _fail(1, "src/billing/test_bill.py"), "billing")
     stuck = decide(tmp_path, "unit_tests", "auth-service")
     assert stuck["decision"] == "escalate" and stuck["component"] == "auth-service"
     assert "component auth-service" in (tmp_path / stuck["escalation_report"]).read_text()
@@ -33,6 +34,28 @@ def test_each_component_counts_its_own_attempts(tmp_path):
     reset(tmp_path, "unit_tests", "auth-service")
     assert decide(tmp_path, "unit_tests", "auth-service")["decision"] == "run"
     assert decide(tmp_path, "unit_tests", "billing")["attempts"] == 1
+
+
+def test_a_component_is_judged_by_its_own_findings_alone(tmp_path):
+    """FB-8: the others' tests, not built yet, never fail a built component."""
+    others = _fail(1, "src/status_mapper/test_map.py")
+    assert record_attempt(tmp_path, "unit_construction", others, "auth-service") == 1
+    assert decide(tmp_path, "unit_construction", "auth-service")["decision"] == "pass"
+    record_attempt(tmp_path, "unit_construction", _fail(2, AUTH) + others, "auth-service")
+    attempt = _logged(tmp_path, "unit_construction/auth-service", 2)
+    assert [f["file"] for gate in attempt for f in gate["findings"]] == [AUTH]
+
+
+def test_a_gate_that_broke_still_fails_a_component(tmp_path):
+    broken = [{"gate": "check_glossary_gate", "result": "fail", "findings": []}]
+    record_attempt(tmp_path, "unit_construction", broken, "auth-service")
+    assert decide(tmp_path, "unit_construction", "auth-service")["decision"] == "retry"
+
+
+def _logged(root, folder, number):
+    import json
+
+    return json.loads((root / ".qf/attempts" / folder / f"attempt-{number}.json").read_text())
 
 
 def test_a_passing_attempt_passes(tmp_path):

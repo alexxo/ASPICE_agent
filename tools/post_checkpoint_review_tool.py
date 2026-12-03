@@ -365,7 +365,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     agents = set(config.review_agents)
     by_agent = [r for r in pull.approvals() if r.author in agents and r.author != pull.author]
-    record = review_record(by_agent[-1].body)[0] if by_agent else None
+    record = (
+        review_record(by_agent[-1].body, pull.notes, by_agent[-1].author)[0] if by_agent else None
+    )
     if record is None:
         print("No review record of the reviewer agent on this head yet: nothing to post.")
         return 0

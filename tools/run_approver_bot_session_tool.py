@@ -377,7 +377,9 @@ def _may_stand_in(config: ProductConfig, pull, body: str) -> tuple[bool, str]:
     trial = replace(pull, reviews=(*pull.reviews, approved))
     agents = set(config.review_agents)
     by_agent = [r for r in trial.approvals() if r.author in agents]
-    record = review_record(by_agent[-1].body)[0] if by_agent else None
+    record = (
+        review_record(by_agent[-1].body, pull.notes, by_agent[-1].author)[0] if by_agent else None
+    )
     checkpoint = checkpoint_of(trial.branch)
     review = person_review(config, trial, record)
     if checkpoint is None and not review.needed:

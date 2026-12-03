@@ -224,6 +224,34 @@ def test_a_stopped_head_waits_for_r_and_the_summary_lists_it(watcher):
     assert w.stopped == {} and "changes requested" in shown[-1]
 
 
+def test_the_prompt_names_the_head_to_post_on(watcher):
+    """FB-11: the reviewer posts on the head it read, never on one pushed meanwhile."""
+    w, _, _, _ = watcher
+    prompts = []
+
+    def speak(prompt):
+        prompts.append(prompt)
+        return [sys.executable, "-c", "print('STOPPED: no answer.')"]
+
+    w.command = speak
+    w.once()
+    assert f"post your review with --head {'7' * 40}" in prompts[0]
+
+
+@pytest.mark.parametrize(("moved", "said"), [({"head": "8" * 40}, "is at 8888888"),
+                                              ({"merged": True}, "is closed")])  # fmt: skip
+def test_a_stopped_head_that_moved_on_is_not_retried(watcher, moved, said):
+    """FB-12: after the merge, or a newer push, R reviews nothing old again."""
+    w, host, shown, _ = watcher
+    w.command = _speaks("STOPPED: no answer.")
+    w.once()
+    base = host.pull_request
+
+    host.pull_request = lambda repo, number: replace(base(repo, number), **moved)
+    w.retry()
+    assert w.reviews == 1 and w.stopped == {} and shown[-1].endswith(f"the pull request {said}")
+
+
 def test_a_long_review_says_it_is_alive_and_a_stuck_one_stops(watcher):
     w, host, shown, notes = watcher
     w.progress, w.timeout = 1, 3

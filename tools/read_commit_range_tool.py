@@ -215,6 +215,16 @@ def drops(text: str) -> dict[str, str]:
     return {test: reason.strip() for test, reason in DROPS.findall(text)}
 
 
+FIXTURES = re.compile(r"^Changes-fixture:[ \t]*(\S+)[ \t]+[—–-]+[ \t]*(\S.*)$", re.M)
+
+
+def fixture_changes(text: str) -> dict[str, str]:
+    """test file → reason, for each `Changes-fixture: <file> — <reason>` line of a
+    commit message: a built unit's test file whose code before its tests
+    (imports, fixtures, helpers) changes openly, for a person to see (FB-9)."""
+    return {path: reason.strip() for path, reason in FIXTURES.findall(text)}
+
+
 def file_at(root: Path, rev: str, path: str) -> str | None:
     """The text of a file at a revision, or None when it does not exist there."""
     run = _git(root, "show", f"{rev}:{path}")

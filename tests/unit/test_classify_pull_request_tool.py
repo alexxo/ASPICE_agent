@@ -198,6 +198,16 @@ def test_a_check_dropped_openly_is_a_weakening(product):
     assert any("weakens a test" in reason for reason in result.reasons)
 
 
+def test_a_fixture_changed_openly_is_a_weakening(product):
+    """FB-9: the fixture change a commit names is a question for a person."""
+    path = _committed_test(product)
+    (product / path).write_text((product / path).read_text() + "\n")
+    commit_all(product, f"test: a faster fixture\n\nChanges-fixture: {path} — time budget")
+    (weakening,) = _classify(product, [path]).weakenings
+    assert weakening.file.startswith(f"{path} (") and weakening.now == "time budget"
+    assert weakening.before == "its fixtures kept"
+
+
 def test_a_lowered_coverage_minimum_is_a_weakening(product):
     edit_plan(product, lambda plan: plan["unit"]["coverage"].update(minimum=10))
     review = _classify(product, ["docs/verification-plan.md"])

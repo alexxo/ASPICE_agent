@@ -137,9 +137,23 @@ def _plan(config: ProductConfig) -> dict | None:
     return blocks[0].data
 
 
+TAIL_LINES = 20  # a runner's closing notice (Poetry, npm) must not hide the tool's error
+TAIL_CHARS = 2000
+
+
 def _tail(output: str) -> str:
-    lines = [line for line in output.splitlines() if line.strip()]
-    return lines[-1][:200] if lines else "no output"
+    """The output's last lines, not just its last: the tool's own error lines
+    come before a notice the runner may print after them (FB-7)."""
+    lines = [line.rstrip() for line in output.splitlines() if line.strip()]
+    if not lines:
+        return "no output"
+    if len(lines) == 1:
+        return lines[0][:200]
+    shown = "\n".join(lines[-TAIL_LINES:])
+    if len(shown) > TAIL_CHARS:
+        shown = "…" + shown[-TAIL_CHARS:]
+    more = f"(the last {TAIL_LINES} of {len(lines)} lines)" if len(lines) > TAIL_LINES else ""
+    return f"{more}\n{shown}" if more else f"\n{shown}"
 
 
 if __name__ == "__main__":

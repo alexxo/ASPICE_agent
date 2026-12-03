@@ -10,7 +10,10 @@ next to the log.
 
 At stages 5 and 6 the tester and the coder work one component at a time, in a
 session each, so each component counts its own attempts (--component): one
-stuck component reaches the architect without the others' retries.
+stuck component reaches the architect without the others' retries. Its attempt
+keeps only the findings in a folder named after it (- may be _): the others'
+tests, not built yet, never fail it (FB-8); what lies in no component's folder
+is judged when the stage's gates run without --component.
 
     python agent/count_retries_tool.py record --stage ID [--component ID] [--root P] < results.json
     python agent/count_retries_tool.py decide --stage ID [--component ID] [--root P]
@@ -29,6 +32,7 @@ if __package__ in (None, ""):  # run as a script: make the framework's packages 
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from agent.read_stages_tool import UnknownStage, stage  # noqa: E402
+from tools.read_unit_markers_tool import in_component_folder  # noqa: E402
 
 __all__ = ["ATTEMPTS_DIR", "MAX_RETRIES", "decide", "record_attempt", "reset"]
 
@@ -51,6 +55,8 @@ def record_attempt(
     root: Path, stage_id: str, gate_results: list[dict], component: str | None = None
 ) -> int:
     """Log one attempt's gate results; return its number (1 = the first run)."""
+    if component:
+        gate_results = [_own(r, component) for r in gate_results]
     directory = _dir(root, stage_id, component)
     directory.mkdir(parents=True, exist_ok=True)
     number = len(_attempts(root, stage_id, component)) + 1
@@ -80,6 +86,16 @@ def decide(root: Path, stage_id: str, component: str | None = None) -> dict:
         "retries_left": 0,
         "escalation_report": report.relative_to(Path(root)).as_posix(),
     }
+
+
+def _own(result: dict, component: str) -> dict:
+    """A failing gate's result with only the component's findings: it passes
+    without them. A failure with no finding at all (the gate itself broke) stays."""
+    every = result.get("findings", [])
+    if result.get("result") != "fail" or not every:
+        return result
+    findings = [f for f in every if in_component_folder(f["file"], component)]
+    return {**result, "findings": findings, "result": "fail" if findings else "pass"}
 
 
 def _passed(results: list[dict]) -> bool:

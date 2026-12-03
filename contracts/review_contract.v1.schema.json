@@ -7,6 +7,11 @@
   "additionalProperties": false,
   "required": ["person", "findings"],
   "properties": {
+    "parts": {
+      "description": "Set only by post_review_tool when the record is too long for one review body: the id of the review_part.v1 comments, posted on the pull request just before the review, that carry its longest lists; review_record joins them again (FB-16).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
     "person": {
       "description": "none, or why a person must review: one of the five conditions no file shows — 1 the rating looks too low, 2 the meaning is unclear, 3 beyond what was approved, 4 cannot be undone, 5 cannot be verified (or the same finding after three rounds) — and what it concerns.",
       "oneOf": [

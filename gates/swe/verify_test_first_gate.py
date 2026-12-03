@@ -34,7 +34,10 @@ from its file still fails (FB-81). A check may go only openly: the commit's
 message names the test and the reason, `Drops-check: <test> — <reason>`, for
 the reviewer to see (FB-96); without it, a new test keeping only a part of the
 checks of one an earlier commit of the pull request removed is that test
-loosened. Because the
+loosened. Code before a built unit's tests (a fixture made faster, an import)
+may change openly too: the commit's message names the file and the reason,
+`Changes-fixture: <file> — <reason>`, and a person sees it as a weakened test
+(FB-9). Because the
 commits are found in the history, not at the head, the gate keeps holding —
 and keeps catching a test changed with code — at stage 6 and when the pull
 request re-runs every gate. Component and integration tests, under
@@ -69,6 +72,7 @@ from tools.read_commit_range_tool import (  # noqa: E402
     drops,
     file_at,
     files_at,
+    fixture_changes,
     message,
     resolve_base,
     uncommitted,
@@ -246,15 +250,17 @@ def _judge_tests(
             older = _older(config.root, commit, built)
             kept = _kept(config.root, commit, base_sha, touched)
             replaced = _replaced(config.root, commit, touched)
+            said = message(config.root, commit.sha)
+            opened = set(fixture_changes(said))  # changed openly, for a person (FB-9)
             findings += _judge(
                 commit,
                 wanted[commit.sha],
                 *red(commit),
-                fixtures.get(commit.sha),
+                (fixtures.get(commit.sha) or set()) - opened,
                 older,
                 kept,
                 replaced,
-                set(drops(message(config.root, commit.sha))),
+                set(drops(said)),
             )
     return findings
 
@@ -707,7 +713,8 @@ def _judge(
                     None,
                     f"Commit {commit.short} changes this file's code before its tests "
                     "(imports, fixtures, helpers), and no test of the file fails there; "
-                    "such a change comes with a test that fails on it.",
+                    "such a change comes with a test that fails on it, or the commit message "
+                    f"names it for a person: 'Changes-fixture: {file} — <reason>'.",
                 )
             )
     return findings

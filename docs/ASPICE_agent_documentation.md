@@ -2075,7 +2075,8 @@ no LLM is the default.
    orchestrator starts a tester session per component, commits what comes
    back as its test-only commit and runs the gates; once every component's
    tests are committed, a coder session per component. Each component counts
-   its own attempts (*count_retries_tool --component*). Sessions never run in
+   its own attempts (*count_retries_tool --component*), judged by the findings
+   in its own folder alone (FB-8). Sessions never run in
    parallel: the product's commands would compete, and one branch takes one
    commit at a time.
 6. **Two models are enough for independence.** One model per side keeps the
@@ -2449,7 +2450,7 @@ and format).
 | *tools/read_host_tool.py* | The code host: pull requests and their reviews, the checks that passed on a commit, release tags; the delivery of the current branch; a recorded host for tests |
 | *tools/classify_pull_request_tool.py* | Whether a person reviews a pull request, why and on what: the results it brings (checkpoint 4), the questions of what is wanted — the stories' gaps the reviewer agent approved, the weakened tests, the disputes, the reviewer agent's request, the product's settings — and the architecture; the designs to tell and the tests to describe (§ 5 stage 9, rule 14) |
 | *tools/post_merge_status_tool.py* | The crossing sign: the commit status *qf/merge* on a pull request's head — wait, with what is missing, or ready to merge — posted by CI from the gates' result |
-| *tools/post_review_tool.py* | The reviewer agent's review of the current head, with the checklist in its fixed form: the items the pull request asks for, logging only with code, and the review record (*--record*, *review.v1*) |
+| *tools/post_review_tool.py* | The reviewer agent's review of the head it read (*--head*; an approval refused once the pull request has moved on), with the checklist in its fixed form: the items the pull request asks for, logging only with code, and the review record (*--record*, *review.v1*), its longest lists continued in *review_part.v1* comments when it is too long for one body |
 | *tools/post_checkpoint_review_tool.py* | The checkpoint-4 review in plain words, posted by CI on a pull request a person must review, after the verification report: the results requirement by requirement, or the questions of what is wanted, each with a pair of boxes; rewritten only when the head or the items change (§ 5 stage 9, rule 14) |
 | *tools/watch_reviews_tool.py* | The watcher the person starts once a working day with the reviewer agent's token: a fresh reviewer session for every new head that waits for it, each once, started with the commands of *~/.aspice_agent_secrets/.env*; a stopped review shown as a banner; a stop signal starts no new session and gives a running one five minutes more (§ 5 stage 9, rule 1) |
 | *tools/run_orchestrator_session_tool.py* | The orchestrator's launcher: the person's own session from the product's *.env* line, labelled with the product, ended and started fresh after each merged pull request once the feature document is current (STATE_DOCUMENT_NOT_UPDATED); a stop signal ends the session as on a restart and starts none |
@@ -3267,7 +3268,10 @@ the product's own commands.
     &lt;reason&gt;* line, and each such line is a weakened test a person
     reviews; without it, a new test keeping only a part of the checks of a
     test an earlier commit of the pull request removed is that test loosened
-    (FB-96). Only those commits are checked out, each red run kept under its
+    (FB-96). Code before a built unit's tests (a fixture made faster, an
+    import) may change openly in the same way: a *Changes-fixture:
+    &lt;file&gt; — &lt;reason&gt;* line, a weakened test a person reviews
+    (FB-9). Only those commits are checked out, each red run kept under its
     commit's SHA. A commit that mixes tests and code stays a finding until it
     is rewritten.
 19. **The environment read patterns belong to the stack.** *stack.v2
@@ -3568,7 +3572,11 @@ and a person approves the results and answers the questions of what is wanted
    *review_pull_request_plugin* with the rulebook *review_code_skill*, and
    posts from its own account with *post_review_tool*, which writes the
    checklist in a fixed form: correctness, style, traceability, and logging
-   when the pull request changes a file under *paths.code_dir*. The gate
+   when the pull request changes a file under *paths.code_dir*. It posts on
+   the head the reviewer read (*--head*, named by the watcher) and refuses an
+   approval once the pull request has moved on (FB-11); a record too long for
+   one review body continues in *review_part.v1* comments posted just before
+   it, which every reader joins again (FB-16). The gate
    proves the review came from a declared reviewer account that is not the
    author, with the items the pull request asks for checked; the person's
    review carries the independence (rule 14). The risk analysis is Appendix
@@ -5901,6 +5909,41 @@ label together.
   each after A; the red run could import the head's code instead of the
   stub — S 8, O 4, D 8 — 256 — and the install is the stack's own command);
   no change.
+- **An approval covers only the head it read** (2026-12-03, FB-11 of
+  Create_00; Alex D126 A). The reviewer's approval was posted on the pull
+  request's head at posting time: a push during the review got an approval
+  of code nobody read, and qf/merge said *Ready to merge* (S 9, O 5, D 8 —
+  360, critical). *Chosen:* *post_review_tool --head*, the head the watcher
+  named, is the commit the review is given on, and an approval is refused
+  once the pull request has moved on; the new head gets its own review. *Not
+  taken:* only posting on the old commit, without the refusal (the same
+  protection, with no word to the reviewer).
+- **A review record too long for one body** (2026-12-03, FB-16 of
+  TBO-STUDIO; Alex D127 A). GitHub refuses a review body over 65,536
+  characters; a stage 8 record with hundreds of described tests and expected
+  cases could not be posted, so the stage could not be delivered (S 8, O 6,
+  D 3 — 144). *Chosen:* the longest lists go, in numbered parts, into
+  *review_part.v1* comments of the reviewer's own account, posted just before
+  the review, which names them by *parts*; *review_record* joins them, and a
+  part missing makes the record unreadable. *Not taken:* listing only the
+  high-criticality, security and failed items (it drops what the person may
+  want to read).
+- **A fixture of a built unit changes openly** (2026-12-03, FB-9 of
+  Create_00; Alex D128 B). A test-only commit that changes code before a
+  built unit's tests — a fixture made faster for the time budget — can make
+  no test fail, so the gate blocked it with no way through (S 4, O 5, D 3 —
+  60). *Chosen:* a *Changes-fixture: &lt;file&gt; — &lt;reason&gt;* line in the
+  commit's message, a weakened test a person reviews, like *Drops-check*.
+  *Not taken:* allowing it when every test keeps its checks (a fixture can
+  weaken the data every test uses, and no check shows it).
+- **Smaller fixes of 2026-12-03** (Create_00; Alex accepted the defaults).
+  The watcher's retry drops a stopped head whose pull request was merged or
+  has a newer head, as the usage-limit retry did (FB-12, S 3, O 4, D 2 —
+  24); a component's attempts are judged by the findings in its own folder,
+  so the others' tests, not built yet, never use up its retries (FB-8, S 6,
+  O 7, D 4 — 168); a failing stack check shows the last 20 lines of its
+  output, not only the last, which may be the runner's notice (FB-7, S 4,
+  O 7, D 3 — 84).
 
 - **A scan counts only when it finished** (2026-11-20, FB-7 of TBO-STUDIO;
   Alex D57 A). A scanner exits non-zero both when it finds something and when

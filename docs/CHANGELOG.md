@@ -35,6 +35,23 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+A reviewer's approval covers only the head it read, a long review record can be posted, and four smaller fixes from Create_00.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+
+### Fixed
+
+- **An approval was posted on a head the reviewer never read** (`tools/post_review_tool.py`, `tools/watch_reviews_tool.py`, `agent/run_reviewer_agent.md`). The review was given on the pull request's head at posting time, so a push during the review got the approval, and qf/merge said *Ready to merge* on code nobody read (Create_00 PR #24, non-conformance #25). `post_review_tool` now needs `--head`, the full SHA the watcher's prompt names; the review is given on that commit, and an approval is refused (exit 3) once the pull request has moved on. Quality doc § 5 review rule 1; Appendix A.8 *An approval covers only the head it read*. Origin: FB-11 (Create_00_Input_excel), issue #29.
+- **A review record too long for one body could not be posted** (`tools/post_review_tool.py`, `tools/classify_pull_request_tool.py`, `contracts/review_part_contract.v1.schema.json`). GitHub refuses a body over 65,536 characters; a stage 8 record with hundreds of tests and expected cases (236,555 characters) blocked the delivery. The longest lists now continue in numbered `review_part.v1` comments posted just before the review, which names them by `parts` (`review.v1`); `review_record` joins the parts of the same account, and a missing part makes the record unreadable. Appendix A.8 *A review record too long for one body*. Origin: FB-16 (TBO-STUDIO), issue #28.
+- **A built unit's fixture could not change** (`gates/swe/verify_test_first_gate.py`, `tools/classify_pull_request_tool.py`). A test-only commit changing code before a built unit's tests could make no test fail, so it stayed a finding. A `Changes-fixture: <file> — <reason>` line in the commit's message now lets it pass, and the person reviews it as a weakened test, like `Drops-check`. Rulebook `enforce_test_first_skill` R4. Origin: FB-9 (Create_00_Input_excel), issue #27.
+- **Other components' findings used up a component's retries** (`agent/count_retries_tool.py`). With `--component`, an attempt now keeps only the findings in a folder named after the component; a gate that failed without findings still fails. Origin: FB-8 (Create_00_Input_excel), issue #26.
+- **A stack check's finding showed the runner's notice** (`gates/swe/check_stack_commands_gate.py`). It showed the output's last line, which Poetry fills with its Python notice; it now shows the last 20 lines. Origin: FB-7 (Create_00_Input_excel), issue #25.
+- **The watcher retried a head that had moved on** (`tools/watch_reviews_tool.py`). R or 1 reviewed a stopped head again after its pull request was merged or got a newer head; `retry()` now drops it and says so. Origin: FB-12 (Create_00_Input_excel), issue #30.
+
 ## [5.6.1] - 2026-12-03
 
 A push to a pull request no longer runs the red runs of its earlier commits again.

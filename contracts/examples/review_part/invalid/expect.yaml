@@ -1,0 +1,2 @@
+no-entries.yaml: {path: "entries", keyword: minItems}
+findings-list.yaml: {path: "list", keyword: enum}

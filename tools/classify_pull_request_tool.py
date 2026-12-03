@@ -51,6 +51,7 @@ from tools.read_commit_range_tool import (  # noqa: E402
     commits,
     drops,
     file_at,
+    fixture_changes,
     message,
     resolve_base,
 )
@@ -125,21 +126,50 @@ class Classification:
         }
 
 
-def review_record(body: str) -> tuple[dict | None, str | None]:
+def review_record(body: str, notes=(), author: str | None = None) -> tuple[dict | None, str | None]:
     """The review's one ```yaml review block, checked against review.v1, or None
-    and why it does not count."""
+    and why it does not count. A record too long for one body names its parts:
+    the review_part comments of the same account (notes, author) give its lists
+    back, and a part missing makes it unreadable (FB-16)."""
     blocks = yaml_blocks_in_text(body, "review", Path("review"))
     if len(blocks) != 1:
         return None, f"it holds {len(blocks)} ```yaml review blocks, not one"
     if blocks[0].error:
         return None, f"its review block cannot be read: {blocks[0].error}"
-    violations = validate(blocks[0].data, "review")
+    data = blocks[0].data
+    if isinstance(data, dict) and "parts" in data:
+        data, why = _joined(data, notes, author)
+        if why:
+            return None, why
+    violations = validate(data, "review")
     if violations:
         first = violations[0]
         return None, f"its review block breaks review.v1 at '{first.path or 'the block'}': " + (
             first.message
         )
-    return blocks[0].data, None
+    return data, None
+
+
+def _joined(record: dict, notes, author: str | None) -> tuple[dict, str | None]:
+    """The record with the lists its parts carry, from the comments of its author."""
+    found: dict[str, dict[int, dict]] = {}
+    for note in notes:
+        if author is not None and note.author != author:
+            continue
+        for block in yaml_blocks_in_text(note.body, "review_part", Path("review_part")):
+            part = block.data
+            if block.error or validate(part, "review_part") or part["parts"] != record["parts"]:
+                continue
+            found.setdefault(part["list"], {})[part["part"]] = part
+    joined = dict(record)
+    if not found:
+        return joined, f"its record continues in comments ({record['parts']}), and none is found"
+    for name, parts in sorted(found.items()):
+        of = {p["of"] for p in parts.values()}
+        if len(of) != 1 or sorted(parts) != list(range(1, next(iter(of)) + 1)):
+            return joined, f"its record's `{name}` misses a part: {sorted(parts)} of {sorted(of)}"
+        joined[name] = [entry for n in sorted(parts) for entry in parts[n]["entries"]]
+    return joined, None
 
 
 def unsourced(config: ProductConfig, stories) -> list[str]:
@@ -363,8 +393,11 @@ def _weakenings(
             found.append(Weakening(path, "every test ran", f"switched off: {off}"))
     found += _plan_loosened(config, base)
     for commit in commits(root, base):  # a check dropped openly is a weakened test (FB-96)
-        for test, reason in drops(message(root, commit.sha)).items():
+        said = message(root, commit.sha)
+        for test, reason in drops(said).items():
             found.append(Weakening(f"{test} ({commit.short})", "every check kept", reason))
+        for path, reason in fixture_changes(said).items():  # FB-9
+            found.append(Weakening(f"{path} ({commit.short})", "its fixtures kept", reason))
     return found
 
 

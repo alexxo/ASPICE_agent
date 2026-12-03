@@ -101,10 +101,13 @@ review), means
    decide it and what follows for the user (*gaps*).
 7. **Post** — from your own account, in your own session
    (*agent/run_reviewer_agent.md*; its token in *QF_HOST_TOKEN* there only):
-   *python tools/post_review_tool.py --pull-request N --decision approve
-   --record FILE* (or *request_changes*, with *--failing* and *--findings
-   FILE*). The tool writes the items the pull request asks for in their fixed
-   form, and the record as a *```yaml review* block.
+   *python tools/post_review_tool.py --pull-request N --head SHA --decision
+   approve --record FILE* (or *request_changes*, with *--failing* and
+   *--findings FILE*), *SHA* the head you reviewed. The tool writes the items
+   the pull request asks for in their fixed form, and the record as a
+   *```yaml review* block, on that head; it refuses an approval once the pull
+   request has moved on, and continues a record too long for one body in
+   comments.
 8. **Follow up** — a finding the author fixes in the pull request needs
    nothing more; one the architect defers becomes an issue labelled
    *non-conformance* whose *nonconformance* block names the pull request

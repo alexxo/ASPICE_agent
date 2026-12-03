@@ -136,10 +136,15 @@ it changes code.
 
 Post with
 
-`python <framework>/tools/post_review_tool.py --root <product> --pull-request <n> --decision approve|request_changes [--failing <item>...] [--findings <file>] [--record <file>]`
+`python <framework>/tools/post_review_tool.py --root <product> --pull-request <n> --head <sha> --decision approve|request_changes [--failing <item>...] [--findings <file>] [--record <file>]`
 
 which writes the items in their fixed form and the record as a
-` ```yaml review ` block, on the pull request's current head. An approval
+` ```yaml review ` block, on the head you reviewed: `--head` is the full SHA
+the watcher's prompt names, or your copy's `git rev-parse HEAD`. When the pull
+request has moved on while you reviewed, an approval is refused (exit 3) and
+nothing is posted: say so in your report and end; the new head gets a review
+of its own. A record too long for one review body continues in comments the
+tool posts just before the review; you do nothing for it. An approval
 needs `--record`. The findings file restates in full every finding still
 open, never by pointing to an earlier review: a retry hands the tester and
 the coder this file alone.

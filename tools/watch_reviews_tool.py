@@ -233,6 +233,7 @@ def _prompt(
     copy: Path | None = None,
     since: tuple[str, str, list[str]] | None = None,
     files: tuple[str, ...] = (),
+    head: str = "",
 ) -> str:
     framework = config.framework_dir.resolve().as_posix()
     described = described or {}
@@ -271,6 +272,12 @@ def _prompt(
         if files
         else ""
     )  # a session that may not list folders cannot guess an added file's name (FB-5)
+    reviewed = (
+        f" The head you review is {head}: post your review with --head {head}, never on "
+        "another head (FB-11)."
+        if head
+        else ""
+    )
     later = ""
     if since is not None:
         reviewed, state, changed = since
@@ -281,8 +288,8 @@ def _prompt(
         )
     return (
         f"Follow {framework}/agent/run_reviewer_agent.md for pull request #{number} of {repo}."
-        f"{here}{listed}{tests}{stories}{expected}{later} You run unattended: if you must stop "
-        "or ask, do not wait for an answer — end "
+        f"{here}{reviewed}{listed}{tests}{stories}{expected}{later} You run unattended: "
+        "if you must stop or ask, do not wait for an answer — end "
         "with one line starting 'STOPPED:' saying why, and one starting 'DO:' saying what the "
         "person does."
     )
@@ -750,7 +757,7 @@ class Watcher:
         runs in the head's copy."""
         pull = self.host.pull_request(self.repo, number)
         files = tuple(pull.files) if pull is not None else ()
-        prompt = _prompt(self.config, self.repo, number, described, copy, since, files)
+        prompt = _prompt(self.config, self.repo, number, described, copy, since, files, head)
         argv = self.command(prompt)
         return self._session(argv, copy or self.config.root, env, number, head)
 
@@ -851,10 +858,21 @@ class Watcher:
                 self.review(*key)
 
     def retry(self) -> None:
+        """Each stopped head again — but not one whose pull request was closed or
+        merged, or has a newer head: that one is dropped and said (FB-12)."""
         self.paused = False
         for number, head in list(self.stopped):
-            if not self.paused:
-                self.review(number, head)
+            if self.paused:
+                break
+            pull = self.host.pull_request(self.repo, number)
+            if pull is None or pull.merged or pull.head != head:
+                self.stopped.pop((number, head), None)
+                self.limited.pop((number, head), None)
+                (self.config.root / STOPPED / f"{number}-{head}.yaml").unlink(missing_ok=True)
+                now = "is closed" if pull is None or pull.merged else f"is at {pull.head[:7]}"
+                self.say(f"#{number} head {head[:7]}: not retried — the pull request {now}")
+                continue
+            self.review(number, head)
 
     def summary(self) -> str:
         lines = [f"Today: {self.reviews} review session(s), {len(self.stopped)} stopped"]

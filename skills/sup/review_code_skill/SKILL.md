@@ -30,7 +30,7 @@ right requirement and observable. Two reviewers, in this order:
   security requirement it proves, and every one that did not pass, achieved
   or not); a question of what is wanted on any pull request — a gap of a
   design's story that no requirement answers, a weakened test (every
-  `Drops-check` line of its commits among them), a finding
+  `Drops-check` and `Changes-fixture` line of its commits among them), a finding
   closed without a change, the reviewer agent's request; a change of the
   product's settings (*qf.yaml*, *.gitmodules*); and every architecture pull
   request. Never by number. CI posts the review in plain words as a comment
@@ -39,7 +39,9 @@ right requirement and observable. Two reviewers, in this order:
   agent writes.
 
 Both approve the pull request's **current head**: a push after an approval
-needs a new one.
+needs a new one. The reviewer agent posts on the head it read, never on one
+pushed while it read: *post_review_tool --head* refuses an approval once the
+pull request has moved on (FB-11).
 
 ## Inputs
 

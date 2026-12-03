@@ -12,6 +12,8 @@ from tools.read_host_tool import GitHubHost
 from tools.read_product_config_tool import read_product_config
 
 WITHOUT_LOGGING = ("correctness", "style", "traceability")
+READ = "8c36504" + "0" * 33  # the head the reviewer read
+PUSHED = "37c1dc9" + "0" * 33  # a head pushed while it read
 
 
 def test_the_checklist_reads_back_what_was_rendered():
@@ -68,8 +70,8 @@ def _record(tmp_path, record=None) -> str:
 
 
 def test_without_its_own_token_the_reviewer_posts_nothing(tmp_path, capsys):
-    argv = ["--pull-request", "1", "--decision", "approve", "--record", _record(tmp_path)]
-    assert main(argv) == 2
+    argv = ["--pull-request", "1", "--head", READ, "--decision", "approve"]
+    assert main([*argv, "--record", _record(tmp_path)]) == 2
     assert "QF_HOST_TOKEN" in capsys.readouterr().err
 
 
@@ -82,7 +84,7 @@ def test_an_approval_carries_the_review_record():
 def test_a_record_that_breaks_review_v1_is_refused(tmp_path, capsys):
     bad = _record(tmp_path, {"person": {"condition": 6, "reason": "risky"}, "findings": []})
     with pytest.raises(SystemExit):
-        main(["--pull-request", "1", "--decision", "approve", "--record", bad])
+        main(["--pull-request", "1", "--head", READ, "--decision", "approve", "--record", bad])
     assert "review.v1" in capsys.readouterr().err
 
 
@@ -95,8 +97,8 @@ def test_the_record_travels_as_a_review_block():
     assert checklist(body) == dict.fromkeys(CHECKLIST, True)
 
 
-def _host(monkeypatch, files):
-    pull = {"user": {"login": AUTHOR}, "head": {"sha": "h2"}, "merged": False}
+def _host(monkeypatch, files, head=READ):
+    pull = {"user": {"login": AUTHOR}, "head": {"sha": head}, "merged": False}
     changed = [{"filename": f} for f in files]
 
     def get(self, path):
@@ -136,16 +138,16 @@ def reviewed(tmp_path, monkeypatch):
         (["docs/requirements/login.md"], WITHOUT_LOGGING),
     ],
 )
-def test_the_review_is_posted_on_the_current_head(reviewed, monkeypatch, files, items):
+def test_the_review_is_posted_on_the_head_it_read(reviewed, monkeypatch, files, items):
     root, sent = reviewed
     _host(monkeypatch, files)
-    argv = ["--root", str(root), "--pull-request", "4", "--decision", "approve"]
+    argv = ["--root", str(root), "--pull-request", "4", "--head", READ, "--decision", "approve"]
     assert main([*argv, "--record", _record(root.parent)]) == 0
     (request,) = sent
     assert request.full_url.endswith("/repos/acme/login/pulls/4/reviews")
     assert request.get_header("Authorization") == "Bearer reviewer-token"
     payload = json.loads(request.data)
-    assert (payload["commit_id"], payload["event"]) == ("h2", "APPROVE")
+    assert (payload["commit_id"], payload["event"]) == (READ, "APPROVE")
     assert checklist(payload["body"]) == dict.fromkeys(items, True)
 
 
@@ -154,7 +156,67 @@ def test_an_item_not_asked_for_cannot_fail(reviewed, monkeypatch, tmp_path, caps
     _host(monkeypatch, ["docs/requirements/login.md"])
     findings = tmp_path / "findings.md"
     findings.write_text("No end event.")
-    args = ["--root", str(root), "--pull-request", "4", "--decision", "request_changes"]
+    args = ["--root", str(root), "--pull-request", "4", "--head", READ]
+    args += ["--decision", "request_changes"]
     assert main([*args, "--failing", "logging", "--findings", str(findings)]) == 2
     assert "changes no code" in capsys.readouterr().err
     assert sent == []
+
+
+# ── the head it read (FB-11) and a record too long for one body (FB-16) ────
+
+
+def test_an_approval_of_a_head_that_moved_on_is_refused(reviewed, monkeypatch, capsys):
+    root, sent = reviewed
+    _host(monkeypatch, ["docs/requirements/login.md"], head=PUSHED)
+    argv = ["--root", str(root), "--pull-request", "4", "--head", READ, "--decision", "approve"]
+    assert main([*argv, "--record", _record(root.parent)]) == 3
+    assert sent == [] and "moved on while you reviewed" in capsys.readouterr().err
+
+
+def test_a_request_for_changes_goes_on_the_head_it_read(reviewed, monkeypatch, tmp_path):
+    root, sent = reviewed
+    _host(monkeypatch, ["docs/requirements/login.md"], head=PUSHED)
+    findings = tmp_path / "findings.md"
+    findings.write_text("No end event.")
+    args = ["--root", str(root), "--pull-request", "4", "--head", READ]
+    args += ["--decision", "request_changes", "--failing", "style", "--findings", str(findings)]
+    assert main(args) == 0
+    assert json.loads(sent[0].data)["commit_id"] == READ
+
+
+def test_a_short_head_is_refused():
+    with pytest.raises(SystemExit):
+        main(["--pull-request", "1", "--head", "8c36504", "--decision", "approve"])
+
+
+def _test(n):
+    return {
+        "file": "tests/software/test_export.py",
+        "test": f"test_{n}",
+        "prepares": "x" * 300,
+        "does": "Exports it.",
+        "checks": "Every row.",
+        "not": "The order.",
+    }
+
+
+LONG = {"person": "none", "findings": [], "tests": [_test(n) for n in range(400)]}
+
+
+def test_a_long_record_continues_in_parts_that_join_again():
+    from product_builder import AGENT
+
+    from tools.classify_pull_request_tool import review_record
+    from tools.post_review_tool import BODY_LIMIT, split
+    from tools.read_host_tool import Note
+
+    body, parts = split(set(), "", CHECKLIST, LONG, READ)
+    assert len(body) <= BODY_LIMIT and len(parts) > 1
+    assert all(len(p) <= BODY_LIMIT for p in parts)
+    notes = [Note(n, AGENT, p, "2026-12-03T10:00:00Z") for n, p in enumerate(parts, 1)]
+    joined, why = review_record(body, notes, AGENT)
+    assert why is None and joined["tests"] == LONG["tests"]
+    assert review_record(body, notes[1:], AGENT)[0] is None  # a part missing
+    assert review_record(body, notes, "someone-else")[0] is None  # only its own account
+    assert split(set(), "", CHECKLIST, {"person": "none", "findings": []}, READ)[1] == []

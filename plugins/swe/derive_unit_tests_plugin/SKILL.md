@@ -125,7 +125,11 @@ When tests already exist, grow them; never rewrite them:
   test that loses a check and why, and the commit says so in a
   `Drops-check: <test> — <reason>` line, for the reviewer and a person to
   see. Never drop a check without it, and never remove a test to add it again
-  under a new name.
+  under a new name;
+- code before a built unit's tests (a fixture made faster, an import) may
+  change when every test keeps its checks: your report names the file and
+  why, and the commit says so in a `Changes-fixture: <file> — <reason>` line,
+  for the reviewer and a person to see.
 
 ## Done
 

@@ -1,0 +1,12 @@
+parts: 3f2a9c1d0b7e
+head: 8c36504000000000000000000000000000000000
+list: tests
+part: 2
+of: 3
+entries:
+  - file: tests/software/test_export.py
+    test: test_ten_thousand_rows
+    prepares: A list of 10,000 rows.
+    does: Exports it.
+    checks: The file opens and holds every row.
+    not: The order of the rows.

@@ -305,7 +305,7 @@ def _reviewed(config: ProductConfig, repo: str, pull: PullRequest) -> list[Findi
             )
         )
     else:
-        record, why = review_record(by_agent[-1].body)
+        record, why = review_record(by_agent[-1].body, pull.notes, by_agent[-1].author)
         if record is None and not pull.merged:
             findings.append(
                 Finding(

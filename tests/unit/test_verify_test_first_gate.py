@@ -262,6 +262,23 @@ def test_a_changed_helper_before_the_tests_needs_a_failing_test(tmp_path):
     assert "before its tests" in findings[0].message
 
 
+def test_a_changed_helper_named_openly_may_pass(tmp_path):
+    """FB-9: a fixture made faster keeps every check; the commit says so, a person sees it."""
+    root, path = _built(tmp_path)
+    path.write_text(path.read_text().replace("import run\n", "import run\n\nLIMIT = 5\n"))
+    name = path.relative_to(root).as_posix()
+    commit_all(root, f"test: a faster fixture\n\nChanges-fixture: {name} — the time budget")
+    assert _rules(root) == []
+
+
+def test_a_finding_on_a_changed_helper_names_the_open_way(tmp_path):
+    root, path = _built(tmp_path)
+    path.write_text(path.read_text().replace("import run\n", "import run\n\nLIMIT = 5\n"))
+    commit_all(root, "test: a helper for the tests")
+    (finding,) = check(read_product_config(root))
+    assert f"Changes-fixture: {path.relative_to(root).as_posix()} — <reason>" in finding.message
+
+
 def test_a_changed_helper_with_a_failing_test_judges_that_test_alone(tmp_path):
     """FB-52: a double follows a changed interface; the other tests pass on the built unit."""
     root, path = _built(tmp_path)

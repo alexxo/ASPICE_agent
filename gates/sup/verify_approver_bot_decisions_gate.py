@@ -269,7 +269,15 @@ def _misuse(config, repo, pull: PullRequest, bot: ApproverBotConfig | None) -> l
         ]
     agents = set(config.review_agents)
     by_agent = [r for r in pull.approvals() if r.author in agents]
-    review = person_review(config, pull, review_record(by_agent[-1].body)[0] if by_agent else None)
+    review = person_review(
+        config,
+        pull,
+        (
+            review_record(by_agent[-1].body, pull.notes, by_agent[-1].author)[0]
+            if by_agent
+            else None
+        ),
+    )
     checkpoint = checkpoint_of(pull.branch)
     if checkpoint is None and not review.needed:
         return []  # nothing a person must decide: the approval only adds a voice
