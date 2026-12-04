@@ -35,6 +35,18 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+### Added
+
+- **The approver_bot answers the orchestrator's choices** (`agent/ask_person_tool.py`, `tools/run_approver_bot_session_tool.py`, `contracts/approver_bot_answer_contract.v1.schema.json`, `contracts/choice_contract.v1.schema.json`, `agent/run_aspice_agent.md`, `agent/run_approver_bot_agent.md`). A choice the orchestrator put to the person in the terminal reached only the person, so routine delivery questions waited for them while the approver_bot ran with nothing to do. With `--approver-bot-wait S`, `ask_person_tool` hands the choice to the approver_bot when one runs for the product (`.qf/approver_bot/session.yaml`, written by its launcher), through `.qf/approver_bot/choices/`, and waits up to S seconds. The approver_bot sees it first in `--next` and answers with `--decide --choice ID [--select N]`, an `approver_bot_answer.v1` record also kept in its decision log. In `bot_decides_routine` and `bot_decides_all` it decides a choice marked `routine: true` (choice.v1): the card shows its answer and the tool exits 3 with `Decided: N`; anything else is a proposal on the person's card, where Y is offered only when every proposal names the same option. Its lines start with `┃ APPROVER_BOT`, on a card and quoted in its pull request decisions; the person overrules an answer by telling the orchestrator, which records it for the approver_bot's memory (`--overrule`). Appendix A.1 *The approver_bot*. Origin: FB-16 (Create_00_Input_excel), issue #34.
+
+### Fixed
+
+- **A change request's new unit failed its stage 4 pull request** (`agent/resolve_stage_tool.py`, `tools/read_approvals_tool.py`, `tools/read_unit_markers_tool.py`). A unit added to a built component's design had no stub and no test yet, and the finished stage 5 failed on it, so the design's pull request could never turn green. A finding naming a unit added or changed in the detailed design since a later stage was recorded done is now that stage's work to come: reported, never failing another pull request, as a changed requirement's is (FB-76); every other finding stays enforced, and every finding while a release is proposed. Appendix A.4 *A change request's new unit before its tests*. Origin: FB-15 (Create_00_Input_excel), issue #33.
+- **Only the suite named `software` gave the software level its test files** (`tools/run_stack_commands_tool.py`). A plan whose e2e or bench suite named other files than the software suite left their tests unread, and every system requirement they proved was reported UNVERIFIED_REQUIREMENT. Each level's test files are now those of every suite of its section of the plan. Appendix A.7 *A level's test files*. Origin: FB-14 (Create_00_Input_excel), issue #32.
+- **The approver_bot's records named its program, not its model** (`tools/run_approver_bot_session_tool.py`). The `model` of a decision record was the command's program (`claude`); it is now the value of the command's `--model`, else the program. Origin: internal.
+
+FB-13 (issue #31), a measurement helper changed before a built unit's tests, is answered by the `Changes-fixture` line of 5.7.0.
+
 ## [5.7.0] - 2026-12-03
 
 A reviewer's approval covers only the head it read, a long review record can be posted, and four smaller fixes from Create_00.

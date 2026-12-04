@@ -1,7 +1,7 @@
 """tools/read_unit_markers_tool.py — unit and requirement markers in code and tests."""
 
 import pytest
-from product_builder import build_python_product, write_code, write_unit_test
+from product_builder import build_python_product, commit_all, git_head, write_code, write_unit_test
 
 from tools.read_product_config_tool import read_product_config
 from tools.read_unit_markers_tool import (
@@ -11,6 +11,7 @@ from tools.read_unit_markers_tool import (
     in_component_folder,
     markers,
     scan_sources,
+    units_changed_since,
 )
 
 STACK = {"code_files": ["**/*.java"], "test_files": ["**/*Test.java"]}
@@ -140,3 +141,26 @@ def test_software_tests_name_their_requirements(tmp_path):
     assert set(found) == {E2E_TEST, SOFTWARE_TEST, "st/bench/test_lockout_bench.py"}
     assert found[E2E_TEST].kind == "software"
     assert set(found[SOFTWARE_TEST].requirements) == {"REQ-0049", "REQ-0050", "REQ-0053"}
+
+
+NEW_UNIT = """
+```yaml unit
+id: check-model
+name: Check the model
+description: Checks the model before the first row.
+derives_from: [REQ-0047]
+```
+"""
+
+
+def test_units_added_or_changed_since_a_commit_are_named(tmp_path):
+    """FB-15: what a change request added to the detailed design since a stage was done."""
+    root = build_python_product(tmp_path)
+    config = read_product_config(root)
+    before = git_head(root)
+    assert units_changed_since(config, before) == []
+    design = root / "docs" / "design" / "auth-service.md"
+    design.write_text(design.read_text() + NEW_UNIT)
+    commit_all(root, "feat(design): check the model #12")
+    assert units_changed_since(config, before) == ["check-model"]
+    assert units_changed_since(config, "0" * 40) is None

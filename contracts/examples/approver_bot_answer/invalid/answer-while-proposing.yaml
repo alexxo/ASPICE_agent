@@ -1,0 +1,9 @@
+mode: bot_proposes_person_decides
+choice: 3f9a1c2b7d40
+kind: answer
+select: 1
+reason: ADR-0004 says change requests go out per stage.
+sources:
+  - source: docs/decisions/ADR-0004.md
+    why: "linked: names the delivery of change requests"
+model: claude

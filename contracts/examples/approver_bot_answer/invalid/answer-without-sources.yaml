@@ -1,0 +1,7 @@
+mode: bot_decides_routine
+choice: 3f9a1c2b7d40
+kind: answer
+select: 2
+reason: It looks right.
+sources: []
+model: claude

@@ -68,6 +68,7 @@ from tools.read_approvals_tool import (  # noqa: E402
     ever_approved,
     requirements_changed,
     stage_done_record,
+    units_changed,
 )
 from tools.read_commit_range_tool import branch  # noqa: E402
 from tools.read_host_tool import host_configured  # noqa: E402
@@ -220,9 +221,9 @@ def _failing(s: Stage, findings: list[dict], finished: bool, stop, skipped=(), a
         return stop("gates_failing", reason, findings, list(ahead), skipped)
     if finished:
         reason = (
-            f"{len(ahead)} finding(s) reported: the work of requirements added or changed "
-            f"since stage {s.number} was done; bring the stage up to them, then record it as "
-            f"done: python agent/record_stage_done_tool.py --stage {s.id}"
+            f"{len(ahead)} finding(s) reported: the work of requirements or units added or "
+            f"changed since stage {s.number} was done; bring the stage up to them, then "
+            f"record it as done: python agent/record_stage_done_tool.py --stage {s.id}"
         )
         return stop("in_progress", reason, (), list(ahead), skipped)
     seals = [f for f in findings if f["rule"] in PERSON_REVIEW]
@@ -235,17 +236,26 @@ def _ahead(
     config: ProductConfig, s: Stage, findings: list[dict], releasing: bool
 ) -> tuple[list[dict], list[dict]]:
     """The findings split: those that stand, and those naming a requirement added or
-    changed since the stage built from the requirements was done — the change's work
-    to come, which no other pull request should wait for (FB-76). While a release is
-    proposed, every finding stands."""
+    changed since the stage built from the requirements was done (FB-76) — or, for a
+    stage after the detailed design, a unit added or changed since (FB-15): the
+    change's work to come, which no other pull request should wait for. While a
+    release is proposed, every finding stands."""
     if releasing or not s.built_from_requirements:
         return findings, []
     changed = requirements_changed(config, s.id, s.number)
-    if not changed:
+    units = units_changed(config, s.id, s.number) if s.number > _design_number() else []
+    if not changed and not units:
         return findings, []
-    named = re.compile(r"(?<![\w-])(?:" + "|".join(map(re.escape, changed)) + r")(?![\w-])")
+    names = [re.escape(uid) for uid in changed]
+    names += [r"Unit " + re.escape(uid) for uid in units]  # a unit's finding: "Unit <id> of"
+    named = re.compile(r"(?<![\w-])(?:" + "|".join(names) + r")(?![\w-])")
     ahead = [f for f in findings if named.search(f.get("message", ""))]
     return [f for f in findings if f not in ahead], ahead
+
+
+def _design_number() -> int:
+    """The detailed design's stage number: the stages after it are built from its units."""
+    return next((s.number for s in flow_stages() if s.id == "detailed_design"), 0)
 
 
 def _approving(s: Stage, findings: list[dict], stop) -> dict:

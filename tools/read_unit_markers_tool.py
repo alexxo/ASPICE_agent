@@ -22,11 +22,12 @@ stage): it names the requirement it verifies as @sdoc[<REQ-UID>].
 from __future__ import annotations
 
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from tools.read_product_config_tool import ProductConfig
-from tools.read_yaml_blocks_tool import read_yaml_blocks
+from tools.read_yaml_blocks_tool import read_yaml_blocks, yaml_blocks_in_text
 
 __all__ = [
     "SourceFile",
@@ -39,6 +40,7 @@ __all__ = [
     "scan_integration_tests",
     "scan_software_tests",
     "scan_sources",
+    "units_changed_since",
 ]
 
 UNIT = re.compile(r"@unit\[([^\]\s]+)\]")
@@ -194,6 +196,39 @@ def design_units(config: ProductConfig) -> dict[str, tuple[str, str]]:
             if isinstance(uid, str):
                 units.setdefault(uid, (path.stem, config.relative(path)))
     return units
+
+
+def units_changed_since(config: ProductConfig, commit: str) -> list[str] | None:
+    """The IDs of the detailed design's units added or changed since the commit, in
+    order; None when git cannot show the commit (no repository, or not in its
+    history)."""
+    folder = config.relative(config.detailed_design_dir)
+    listed = _git(config.root, "ls-tree", "-r", "--name-only", commit, "--", folder)
+    if listed is None:
+        return None
+    then: dict[str, dict] = {}
+    for name in listed.splitlines():
+        if name.endswith(".md"):
+            text = _git(config.root, "show", f"{commit}:./{name}") or ""
+            for block in yaml_blocks_in_text(text, "unit", Path(name)):
+                data = block.data if isinstance(block.data, dict) else {}
+                if isinstance(data.get("id"), str):
+                    then.setdefault(data["id"], data)
+    now: dict[str, dict] = {}
+    path_of = design_units(config)
+    for uid, (_, design) in path_of.items():
+        for block in read_yaml_blocks(config.root / design, "unit"):
+            data = block.data if isinstance(block.data, dict) else {}
+            if data.get("id") == uid:
+                now.setdefault(uid, data)
+    return sorted(uid for uid, data in now.items() if then.get(uid) != data)
+
+
+def _git(root: Path, *args: str) -> str | None:
+    run = subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
+    )
+    return run.stdout if run.returncode == 0 else None
 
 
 def in_component_folder(path: str, component: str) -> bool:

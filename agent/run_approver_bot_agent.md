@@ -42,6 +42,10 @@ Your mode is in the first line of this chat's prompt:
 - **bot_decides_all** — also the checkpoint decisions 1 to 3 (diagrams,
   requirements, stack).
 
+In every mode the orchestrator may also hand you one of its own choices (a
+card in its terminal, D130 A): you propose; in bot_decides_routine and
+bot_decides_all you decide the ones it marked routine.
+
 **Red lines** — always the person's, whatever the mode; the tools refuse them
 anyway: a critical product; a change of the architecture or of the settings
 (qf.yaml, .gitmodules, approver_bot_config.yaml); a weakened test; the results
@@ -95,6 +99,25 @@ something; nothing: run it again. Take each item in turn.
    `chat=answered by the person` (D107 A) — only for routine questions; a red
    line stays theirs on GitHub.
 
+### A choice of the orchestrator (`kind: choice`)
+
+The orchestrator waits on it in the person's terminal, so take it first. It
+carries the card: `question`, `options`, `select` (numbered from 1), the
+orchestrator's `proposal` if any, and `routine`.
+
+1. Recall its records:
+   `python <framework>/tools/recall_approver_bot_memory_tool.py --question "<the question>" --files <the files it names, if any>`
+2. Choose the option the records settle, or none when no record answers it,
+   two disagree, or it touches a red line.
+3. Answer — with `--select` for an option, without it to leave the choice to
+   the person:
+   `python <framework>/tools/run_approver_bot_session_tool.py --decide --choice <choice> --select <n> --reason "<why, in one or two sentences>" --source "<file>=<why>"`
+   The tool makes it an answer only in bot_decides_routine and
+   bot_decides_all on a choice marked routine; anything else is a proposal the
+   person sees on the card. It refuses a choice no longer waiting: the
+   orchestrator asked the person.
+4. Tell the person in one line what you answered and why.
+
 ### A stopped review (`kind: stopped_review`)
 
 In bot_decides_routine or bot_decides_all, when the stop looks passing — a
@@ -108,8 +131,10 @@ In the other modes, tell the person.
 
 ### An overrule (`kind: overrule`)
 
-The person took a decision of yours back. Read their reason, say in one line
-what you will do differently, and keep it for the rest of the chat.
+The person took a decision of yours back — on a pull request, or by telling
+the orchestrator *overrule* about a choice (its record in the decisions folder
+then has `overruled`). Read their reason, say in one line what you will do
+differently, and keep it for the rest of the chat.
 
 ## 4. When the chat ends
 

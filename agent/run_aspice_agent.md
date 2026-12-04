@@ -50,6 +50,28 @@ a tick edits your comment and approves nothing.
 This holds for every decision: the questions of a round, the checkpoints, an
 escalation, a stopped review, and the approvals you ask for on an issue.
 
+**With the approver_bot** (`approver_bot_config.yaml` at the product root,
+D130 A), print every terminal choice with
+`ask_person_tool.py --file <choice.yaml> --approver-bot-wait 480 --root <product>`:
+when the approver_bot runs, it gets the choice first, and its lines on the card
+start with `┃ APPROVER_BOT`; when none runs, the card is printed at once. Give
+the command up to nine minutes to finish: it waits for the approver_bot's
+answer, and prints the card without it when none comes.
+Mark a choice `routine: true` only when the person's records already settle
+it — their wishes, answers, decisions and intent brief — and never on a red
+line: the architecture, the settings (`qf.yaml`, `.gitmodules`,
+`approver_bot_config.yaml`), a weakened test, the results, the release, or a
+critical requirement. When unsure, leave it out: the person decides.
+
+- Exit 3: the approver_bot decided in the person's place. Show the card as it
+  is; the last line, `Decided: N`, is the answer — record it as you would
+  theirs, and go on.
+- Exit 0: ask the person, as always; take their answer with `--answer`, which
+  offers Y only when every proposal names the same option.
+- When the person says *overrule: <why>* about the approver_bot's answer, run
+  `ask_person_tool.py --file <choice.yaml> --overrule "<why>" --root <product>`
+  and ask them the choice again without `--approver-bot-wait`.
+
 ## 1. Authorize
 
 Decide whether the request asks for a change at all.

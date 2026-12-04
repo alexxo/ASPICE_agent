@@ -66,3 +66,62 @@ def test_the_command_line_asks_again_on_a_wrong_answer(tmp_path, capsys):
     assert capsys.readouterr().out == "2\n"
     assert main(["--file", str(path), "--answer", "maybe"]) == 1
     assert "selects no option: answer Y or 1 to 2" in capsys.readouterr().err
+
+
+# ── with the approver_bot (D130 A) ─────────────────────────────────────────
+
+PROPOSES = {
+    "mode": "bot_proposes_person_decides",
+    "choice": "3f9a1c2b7d40",
+    "kind": "proposal",
+    "select": 1,
+    "reason": "ADR-0004 blocks at once.",
+    "sources": [{"source": "docs/decisions/ADR-0004.md", "why": "linked"}],
+    "model": "claude",
+}
+
+
+def test_the_approver_bots_proposal_stands_out_with_a_bar():
+    assert render(PASSWORD, answer=PROPOSES).splitlines()[3:] == [
+        "Proposed by the orchestrator: 2. give two more chances — the sign-in diagram "
+        "shows three attempts.",
+        "┃ APPROVER_BOT proposes: 1. block immediately",
+        "┃ Why: ADR-0004 blocks at once.",
+        "┃ Records: docs/decisions/ADR-0004.md",
+        "Your answer [1 / 2]:",
+    ]
+
+
+def test_y_answers_only_when_the_proposals_agree():
+    assert reply(PASSWORD, "Y", PROPOSES) is None
+    agree = {**PROPOSES, "select": 2}
+    assert reply(PASSWORD, "Y", agree) == 2
+    assert render(PASSWORD, answer=agree).endswith("Your answer [Y / 1 / 2]:")
+
+
+def test_a_choice_it_leaves_to_the_person_says_why():
+    left = {k: v for k, v in PROPOSES.items() if k != "select"}
+    lines = render(PASSWORD, answer=left).splitlines()
+    assert lines[-2:] == ["┃ APPROVER_BOT leaves it to you: ADR-0004 blocks at once.",
+                          "Your answer [Y / 1 / 2]:"]  # fmt: skip
+
+
+def test_its_decision_ends_the_question(tmp_path, capsys, monkeypatch):
+    from tools import run_approver_bot_session_tool as bot
+
+    decided = {**PROPOSES, "mode": "bot_decides_routine", "kind": "answer", "select": 2}
+    monkeypatch.setattr(bot, "hand_choice", lambda root, choice, wait: decided)
+    path = tmp_path / "choice.yaml"
+    path.write_text(yaml.safe_dump({**PASSWORD, "routine": True}))
+    code = main(["--file", str(path), "--approver-bot-wait", "60", "--root", str(tmp_path)])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 3
+    assert "┃ APPROVER_BOT decided (bot_decides_routine): 2. give two more chances" in out
+    assert out[-2].startswith("┃ To overrule") and out[-1] == "Decided: 2"
+
+
+def test_without_an_approver_bot_the_card_is_printed_at_once(tmp_path, capsys):
+    path = tmp_path / "choice.yaml"
+    path.write_text(yaml.safe_dump(PASSWORD))
+    code = main(["--file", str(path), "--approver-bot-wait", "60", "--root", str(tmp_path)])
+    assert code == 0 and capsys.readouterr().out.startswith("Question:")

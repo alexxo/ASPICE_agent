@@ -26,6 +26,7 @@ def world(monkeypatch):
         approved_once=set(),  # of those, the ones approved before
         unrecorded=set(),  # stage ids without a stage done record
         changed={},  # stage id → requirements changed since its latest record
+        units={},  # stage id → units changed since its latest record
         releasing=False,
         host=True,
         ran=[],
@@ -67,6 +68,7 @@ def world(monkeypatch):
     monkeypatch.setattr(
         resolver, "requirements_changed", lambda c, sid, n: state.changed.get(sid, [])
     )
+    monkeypatch.setattr(resolver, "units_changed", lambda c, sid, n: state.units.get(sid, []))
     monkeypatch.setattr(
         resolver,
         "read_architecture",
@@ -258,3 +260,34 @@ def test_once_the_architecture_caught_up_it_is_recorded_again(world, tmp_path):
     state = _resolve(tmp_path)
     assert (state["stage"], state["status"]) == ("architecture", "in_progress")
     assert "bring the architecture" in state["reason"]
+
+
+NEW_UNIT = (
+    "MISSING_STUB",
+    "Unit check-model of action-classifier has no stub or code file naming it.",
+)
+
+
+def test_a_unit_a_change_request_adds_is_the_unit_tests_work_to_come(world, tmp_path):
+    """FB-15: the stage 4 pull request of a change request adding a unit stays green;
+    the unit's findings are reported as stage 5's work to come."""
+    world.units = {"unit_tests": ["check-model"], "unit_construction": ["check-model"]}
+    world.failing = {"verify_test_first_gate": [NEW_UNIT]}
+    state = _resolve(tmp_path)
+    assert (state["stage"], state["status"]) == ("unit_tests", "in_progress")
+    assert state["findings"] == [] and [f["rule"] for f in state["reported"]] == [NEW_UNIT[0]]
+
+
+def test_a_changed_unit_hides_nothing_about_another_unit(world, tmp_path):
+    world.units = {"unit_tests": ["check-model"]}
+    other = ("MISSING_STUB", "Unit read-rows of reader has no stub or code file naming it.")
+    world.failing = {"verify_test_first_gate": [NEW_UNIT, other]}
+    state = _resolve(tmp_path)
+    assert (state["stage"], state["status"]) == ("unit_tests", "gates_failing")
+    assert [f["message"] for f in state["findings"]] == [other[1]]
+
+
+def test_the_detailed_design_keeps_its_own_units_findings(world, tmp_path):
+    world.units = {"detailed_design": ["check-model"]}
+    world.failing = {"check_detailed_design_contract_gate": [NEW_UNIT]}
+    assert _resolve(tmp_path)["status"] == "gates_failing"

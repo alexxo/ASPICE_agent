@@ -41,6 +41,10 @@
         "choice": {"type": "integer", "minimum": 1},
         "why": {"type": "string", "minLength": 1}
       }
+    },
+    "routine": {
+      "description": "Whether the approver_bot may decide it in bot_decides_routine and bot_decides_all (D130 A): a choice the person's records already settle. Never on a red line: the architecture, the settings, a weakened test, the results, the release, a critical requirement. Left out or false: the person decides, the approver_bot only proposes.",
+      "type": "boolean"
     }
   }
 }

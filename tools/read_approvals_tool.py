@@ -31,6 +31,7 @@ from pathlib import Path
 from adapters.read_archify_diagram_adapter import diagram_specs
 from tools.read_product_config_tool import ProductConfig
 from tools.read_requirements_tool import changed_since
+from tools.read_unit_markers_tool import units_changed_since
 from tools.read_yaml_blocks_tool import YamlReadError, read_yaml_file
 from tools.validate_contract_tool import validate
 from tools.write_release_tool import pending
@@ -252,3 +253,13 @@ def requirements_changed(config: ProductConfig, stage_id: str, number: int) -> l
     if record is None:
         return []
     return changed_since(config, record["commit"]) or []
+
+
+def units_changed(config: ProductConfig, stage_id: str, number: int) -> list[str]:
+    """The detailed design's units added or changed since the stage's latest stage
+    done record — what a stage built from the units (5 to 7) is not done for yet
+    (FB-15). None changed when there is no record, or git cannot show its commit."""
+    record = latest_stage_done(config, stage_id, number)
+    if record is None:
+        return []
+    return units_changed_since(config, record["commit"]) or []

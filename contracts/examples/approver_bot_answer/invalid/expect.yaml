@@ -1,0 +1,2 @@
+answer-without-sources.yaml: {path: "sources", keyword: minItems}
+answer-while-proposing.yaml: {path: "mode", keyword: enum}

@@ -174,3 +174,26 @@ def test_the_products_toolchain_goes_first_on_the_commands_path(tmp_path):
     (root / ".env").write_text("QF_PATH_TO_PRODUCT_TOOLCHAIN=toolchain\n")
     run = run_command(config, "checks", "probe", entry, cache=False)
     assert (run.exit_code, run.output) == (0, "from the toolchain")
+
+
+def test_every_suite_of_the_software_section_gives_its_test_files(tmp_path):
+    """FB-14: the e2e and bench files are software-level tests too, not only the
+    files of the suite named software."""
+    from product_builder import edit_plan, write_software_plan
+
+    root = build_python_product(tmp_path)
+    write_software_plan(root)
+
+    def split(plan):
+        suites = plan["software"]["suites"]
+        suites["software"]["test_files"] = ["software/**/test_*.py"]
+        suites["e2e"]["test_files"] = ["e2e/**/test_*.py"]
+        suites["bench"]["test_files"] = ["bench/**/test_*.py", "software/**/test_*.py"]
+
+    edit_plan(root, split)
+    stack = read_stack(read_product_config(root))
+    assert stack["software_test_files"] == [
+        "software/**/test_*.py",
+        "e2e/**/test_*.py",
+        "bench/**/test_*.py",
+    ]

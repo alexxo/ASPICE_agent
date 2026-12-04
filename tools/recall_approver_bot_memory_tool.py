@@ -21,7 +21,10 @@ person's overrules are not repeated here: the session reads them once, when it
 starts. Nothing here calls an LLM; the approver_bot alone decides (D102 A).
 
     python tools/recall_approver_bot_memory_tool.py --question TEXT \\
-        (--files PATH ... | --pull-request N) [--budget CHARS] [--root PRODUCT]
+        [--files PATH ... | --pull-request N] [--budget CHARS] [--root PRODUCT]
+
+For a choice of the orchestrator (D130 A), name the files the choice is about
+with --files, or none: then only the similar passages answer.
 
 Prints the records as JSON. Exit 0 recalled, 3 too much for one decision (ask
 the person), 2 cannot run (what to install or start).
@@ -192,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--question", required=True, help="what is to be decided, in words")
-    which = parser.add_mutually_exclusive_group(required=True)
+    which = parser.add_mutually_exclusive_group()
     which.add_argument("--files", nargs="+", help="the files the pull request changes")
     which.add_argument("--pull-request", type=int, help="read its files from the host")
     parser.add_argument("--budget", type=int, default=BUDGET, help="characters at most")
@@ -201,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         config = read_product_config(args.root)
-        files = args.files or _files(config.root, args.pull_request)
+        files = args.files or (_files(config.root, args.pull_request) if args.pull_request else [])
         found = recall(config, args.question, files, args.budget)
     except TooMuch as err:
         print(json.dumps({"ask_person": str(err), "records": []}, indent=2))

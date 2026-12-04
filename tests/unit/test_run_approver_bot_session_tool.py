@@ -200,6 +200,7 @@ def test_a_routine_question_is_approved_with_its_record(product, tmp_path):
     ((repo, number, at, event, body),) = posted
     assert (repo, number, at, event) == (HOST_REPO, 1, head, "APPROVE")
     assert "```yaml approver_bot_decision\n" in body and "verdict: approve" in body
+    assert body.startswith("> ┃ **APPROVER_BOT** approves in the person's place.")
     assert said.endswith("approved in the person's place.")
     kept = product / ".qf/approver_bot_memory/decisions" / f"1-{head[:7]}.yaml"
     kept = yaml.safe_load(kept.read_text())
@@ -299,3 +300,148 @@ def test_an_overrule_reaches_the_approver_bots_memory(product, tmp_path):
     assert "overruled: '10 is right: typos'" in kept
     again = next_items(read_product_config(product), host, HOST_REPO)
     assert all(i["kind"] != "overrule" for i in again)  # told once
+
+
+# ── the orchestrator's choices (D130 A) ────────────────────────────────────
+
+from tools.run_approver_bot_session_tool import (  # noqa: E402
+    CHOICES,
+    SESSION,
+    answer_choice,
+    choice_id,
+    hand_choice,
+    model_of,
+    overrule_choice,
+    read_answer,
+    running_mode,
+)
+
+CHOICE = {
+    "question": "Deliver the design now?",
+    "options": "We could wait for the fix, or deliver the design now.",
+    "select": ["wait for the fix", "deliver now"],
+    "proposal": {"choice": 1, "why": "CI stays red"},
+}
+SOURCE = [("docs/decisions/ADR-0004.md", "linked: names the delivery")]
+
+
+def _running(root, mode):
+    import os
+
+    (root / SESSION).parent.mkdir(parents=True, exist_ok=True)
+    (root / SESSION).write_text(yaml.safe_dump({"mode": mode, "pid": os.getpid()}))
+
+
+def _handed(root, choice, mode, select=2):
+    """The orchestrator hands the choice over; the approver_bot answers on its first look."""
+    _running(root, mode)
+    config = read_product_config(root)
+    said = []
+
+    def answer(seconds):
+        if not said:
+            said.append(answer_choice(config, choice_id(choice), select, "ADR-0004 says so.",
+                                      SOURCE, mode=mode, model="claude"))  # fmt: skip
+
+    return hand_choice(root, choice, 60, sleep=answer), said
+
+
+@pytest.mark.parametrize(
+    ("mode", "routine", "kind"),
+    [
+        ("bot_proposes_person_decides", True, "proposal"),
+        ("bot_decides_routine", False, "proposal"),
+        ("bot_decides_routine", True, "answer"),
+        ("bot_decides_all", True, "answer"),
+    ],
+)
+def test_a_choice_is_decided_only_when_routine_in_a_deciding_mode(product, mode, routine, kind):
+    with_bot(product, modes=ALL)
+    answer, said = _handed(product, {**CHOICE, "routine": routine}, mode)
+    assert answer["kind"] == kind and answer["select"] == 2
+    assert answer["sources"] == [{"source": SOURCE[0][0], "why": SOURCE[0][1]}]
+    assert ("decided" in said[0]) is (kind == "answer")
+
+
+def test_without_an_approver_bot_running_the_choice_is_not_handed(product):
+    with_bot(product)
+    assert running_mode(product) is None
+    assert hand_choice(product, CHOICE, 60, sleep=lambda s: pytest.fail("waited")) is None
+    _running(product, "person_decides")
+    assert running_mode(product) is None
+    (product / SESSION).write_text(yaml.safe_dump({"mode": "bot_decides_all", "pid": 2**22 + 7}))
+    assert running_mode(product) is None  # its process ended
+
+
+def test_no_answer_in_time_leaves_the_choice_to_the_person(product):
+    with_bot(product)
+    _running(product, "bot_proposes_person_decides")
+    now = [1000.0]
+
+    def sleep(seconds):
+        now[0] += 30
+
+    assert hand_choice(product, CHOICE, 60, sleep=sleep, clock=lambda: now[0]) is None
+    config = read_product_config(product)
+    with pytest.raises(Refused, match="No choice"):
+        answer_choice(config, choice_id(CHOICE), 2, "late", SOURCE,
+                      mode="bot_proposes_person_decides", now=now[0] + 1)  # fmt: skip
+
+
+def test_without_a_select_it_leaves_the_choice_to_the_person(product):
+    with_bot(product, modes=ALL)
+    answer, said = _handed(product, {**CHOICE, "routine": True}, "bot_decides_routine", None)
+    assert answer["kind"] == "proposal" and "select" not in answer
+    assert said == [f"choice {choice_id({**CHOICE, 'routine': True})}: left to the person."]
+
+
+def test_a_waiting_choice_comes_first_in_what_waits(product, tmp_path):
+    with_bot(product)
+    _running(product, "bot_proposes_person_decides")
+    folder = product / CHOICES
+    folder.mkdir(parents=True)
+    cid = choice_id(CHOICE)
+    (folder / f"{cid}.yaml").write_text(yaml.safe_dump({"choice": CHOICE, "expires": 2**40}))
+    host = FileHost(write_host(tmp_path / "host.json", pulls=[]))
+    items = next_items(read_product_config(product), host, HOST_REPO)
+    assert items[0] == {"kind": "choice", "choice": cid, **CHOICE}
+
+
+def test_an_overruled_answer_reaches_the_approver_bot_once(product, tmp_path):
+    with_bot(product, modes=ALL)
+    _handed(product, {**CHOICE, "routine": True}, "bot_decides_routine")
+    cid = choice_id({**CHOICE, "routine": True})
+    assert read_answer(product, cid)["kind"] == "answer"
+    assert overrule_choice(product, cid, "we wait for every fix")
+    host = FileHost(write_host(tmp_path / "host.json", pulls=[]))
+    config = read_product_config(product)
+    first = next_items(config, host, HOST_REPO)
+    assert first == [{"kind": "overrule", "choice": cid, "reason": "we wait for every fix"}]
+    assert next_items(config, host, HOST_REPO) == []
+    assert not overrule_choice(product, "0" * 12, "no such answer")
+
+
+@pytest.mark.parametrize(
+    ("argv", "model"),
+    [
+        (["claude", "p", "--model", "claude-opus-5-5"], "claude-opus-5-5"),
+        (["codex", "--model=gpt-x", "p"], "gpt-x"),
+        (["/usr/local/bin/claude", "p"], "claude"),
+    ],
+)
+def test_the_record_names_the_model_of_the_command(argv, model):
+    assert model_of(argv) == model
+
+
+def test_the_launcher_says_it_runs_while_it_runs(product, tmp_path):
+    with_bot(product)
+    seen = []
+
+    class Look(Chat):
+        def poll(self):
+            seen.append(running_mode(product))
+            return super().poll()
+
+    _launch(product, _home(tmp_path), ["2"], [Look()])
+    assert seen[0] == "bot_proposes_person_decides"
+    assert not (product / SESSION).exists()

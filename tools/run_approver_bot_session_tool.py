@@ -22,7 +22,9 @@ approver_bot_memory: links_and_rag the launcher first checks that the local
 embeddings answer and brings the memory's index up to date; it stops and says
 what to install or start when they do not (D104 A). After RESTART_AFTER
 decisions the chat ends and a fresh one starts, so it never reads a long
-conversation again (D108 A); a stop signal (SIGTERM) ends it cleanly.
+conversation again (D108 A); a stop signal (SIGTERM) ends it cleanly. While
+it runs, .qf/approver_bot/session.yaml names its mode and process, so the
+orchestrator knows it can hand it a choice (.qf/approver_bot/choices/).
 
 The chat acts only through this tool:
 
@@ -38,6 +40,14 @@ The chat acts only through this tool:
                                 (verify_approver_bot_decisions_gate), it posts a
                                 comment, never an approval, and says the person
                                 decides
+    --decide --choice ID [--select N] --reason TEXT [--source PATH=WHY ...]
+                                answers a choice the orchestrator handed over
+                                (agent/ask_person_tool.py --approver-bot-wait):
+                                an answer in bot_decides_routine and
+                                bot_decides_all when the choice is marked
+                                routine, a proposal otherwise; without --select
+                                it leaves the choice to the person
+                                (approver_bot_answer.v1, D130 A)
     --request-retry --pull-request N
                                 asks the watcher to review a stopped head again
                                 (D123 A): once per head, never after the
@@ -50,6 +60,7 @@ Exit 0 done, 1 refused (the reason is printed), 2 cannot run.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shlex
@@ -85,10 +96,17 @@ from tools.start_session_tool import (  # noqa: E402
 from tools.validate_contract_tool import validate  # noqa: E402
 
 __all__ = [
+    "BAR",
     "MODES",
     "SETTING",
+    "answer_choice",
+    "choice_id",
     "choose_mode",
     "decide",
+    "hand_choice",
+    "model_of",
+    "overrule_choice",
+    "running_mode",
     "next_items",
     "request_retry",
     "run",
@@ -103,6 +121,9 @@ MARKER = STATE / "restart"
 COUNT = STATE / "decisions"
 STOPPED = Path(".qf") / "reviews" / "stopped"  # the watcher's stopped reviews
 RETRY = Path(".qf") / "reviews" / "retry"  # retries the approver_bot asks the watcher for
+SESSION = STATE / "session.yaml"  # while the launcher runs: its mode and process (N30)
+CHOICES = STATE / "choices"  # the orchestrator's choices handed over, and the answers (N29)
+BAR = "┃ "  # the approver_bot's lines on a card in the terminal
 RESTART_AFTER = 10  # decisions per chat
 POLL = 1
 LOOK = 30  # seconds between looks for work in --next
@@ -242,9 +263,19 @@ def run(
         HOST_TOKEN: token,
         "GH_TOKEN": token,
         MODE_ENV: mode,
-        MODEL_ENV: Path(argv[0]).name,
+        MODEL_ENV: model_of(argv),
     }
     marker = config.root / MARKER
+    session = config.root / SESSION
+    session.parent.mkdir(parents=True, exist_ok=True)
+    session.write_text(yaml.safe_dump({"mode": mode, "pid": os.getpid()}), encoding="utf-8")
+    try:
+        return _chats(config, argv, session_env, mode, start, sleep, out, stopping, marker)
+    finally:
+        session.unlink(missing_ok=True)
+
+
+def _chats(config, argv, session_env, mode, start, sleep, out, stopping, marker) -> int:
     while True:
         marker.unlink(missing_ok=True)
         (config.root / COUNT).unlink(missing_ok=True)
@@ -260,6 +291,168 @@ def run(
             return 0
         _stop(child)
         out(f"The chat took {RESTART_AFTER} decisions: a fresh one starts.")
+
+
+def model_of(argv: list[str]) -> str:
+    """The model the chat runs on: the value of its command's --model, else the
+    program's name."""
+    for i, arg in enumerate(argv):
+        if arg == "--model" and i + 1 < len(argv):
+            return argv[i + 1]
+        if arg.startswith("--model="):
+            return arg.partition("=")[2]
+    return Path(argv[0]).name if argv else "unknown"
+
+
+# ── the orchestrator's choices (D130 A) ────────────────────────────────────
+
+
+def running_mode(root: Path) -> str | None:
+    """The mode of the approver_bot running for the product, when one runs in a
+    mode that takes choices; None otherwise."""
+    path = Path(root) / SESSION
+    try:
+        session = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        os.kill(int(session["pid"]), 0)
+    except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError):
+        return None
+    mode = session.get("mode")
+    return mode if mode in MODES and mode != "person_decides" else None
+
+
+def choice_id(choice: dict) -> str:
+    """A choice's ID: the same choice asked again is the same ID."""
+    text = json.dumps(choice, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def read_answer(root: Path, cid: str) -> dict | None:
+    path = Path(root) / CHOICES / f"{cid}.answer.yaml"
+    try:
+        answer = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    return (
+        answer if isinstance(answer, dict) and not validate(answer, "approver_bot_answer") else None
+    )
+
+
+def hand_choice(
+    root: Path, choice: dict, wait: int, sleep=time.sleep, clock=time.time
+) -> dict | None:
+    """Hand a choice to the running approver_bot and wait up to `wait` seconds for its
+    answer (approver_bot_answer.v1); None when none runs or it did not answer."""
+    if running_mode(root) is None:
+        return None
+    cid = choice_id(choice)
+    folder = Path(root) / CHOICES
+    folder.mkdir(parents=True, exist_ok=True)
+    asked = {"choice": choice, "expires": int(clock()) + wait}
+    (folder / f"{cid}.yaml").write_text(
+        yaml.safe_dump(asked, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
+    end = clock() + wait
+    while True:
+        answer = read_answer(root, cid)
+        if answer is not None or clock() >= end or running_mode(root) is None:
+            return answer
+        sleep(POLL)
+
+
+def _waiting_choices(config: ProductConfig, now: float) -> list[dict]:
+    folder = config.root / CHOICES
+    items = []
+    for path in sorted(folder.glob("*.yaml")) if folder.is_dir() else []:
+        if path.name.endswith(".answer.yaml"):
+            continue
+        cid = path.name[: -len(".yaml")]
+        if (folder / f"{cid}.answer.yaml").exists():
+            continue
+        asked = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if not isinstance(asked.get("choice"), dict) or asked.get("expires", 0) < now:
+            continue
+        items.append({"kind": "choice", "choice": cid, **asked["choice"]})
+    return items
+
+
+def answer_choice(
+    config: ProductConfig,
+    cid: str,
+    select: int | None,
+    reason: str,
+    sources: list[tuple[str, str]],
+    mode: str | None = None,
+    model: str | None = None,
+    now: float | None = None,
+) -> str:
+    """Answer a choice the orchestrator handed over: an answer in a deciding mode when
+    the choice is routine, a proposal otherwise; no select leaves it to the person."""
+    mode = mode or _mode()
+    if not read_approver_bot_config(config.root).allows(mode):
+        raise Refused(
+            f"{APPROVER_BOT_CONFIG_FILE} no longer allows mode {mode}: restart the launcher."
+        )
+    waiting = {
+        i["choice"]: i for i in _waiting_choices(config, time.time() if now is None else now)
+    }
+    choice = waiting.get(cid)
+    if choice is None:
+        raise Refused(f"No choice {cid} waits for an answer: the orchestrator asked the person.")
+    if select is not None and not 1 <= select <= len(choice["select"]):
+        raise Refused(f"--select {select}: choose 1 to {len(choice['select'])}.")
+    kind = "answer" if mode in DECIDING and choice.get("routine") and select else "proposal"
+    record = {
+        "mode": mode,
+        "choice": cid,
+        "kind": kind,
+        **({"select": select} if select else {}),
+        "reason": reason,
+        "sources": [{"source": s, "why": w} for s, w in sources],
+        "model": model or os.environ.get(MODEL_ENV, "unknown"),
+    }
+    problems = validate(record, "approver_bot_answer")
+    if problems:
+        raise Refused(f"The answer breaks approver_bot_answer.v1: {problems[0].message}")
+    path = config.root / CHOICES / f"{cid}.answer.yaml"
+    path.write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    _keep_record(config, f"choice-{cid}", {"question": choice["question"], **record})
+    if not select:
+        return f"choice {cid}: left to the person."
+    label = choice["select"][select - 1]
+    if kind == "answer":
+        return f"choice {cid}: decided {select}. {label}."
+    why = "" if mode not in DECIDING else " (not marked routine: the person decides)"
+    return f"choice {cid}: proposed {select}. {label}{why}."
+
+
+def _overruled_choices(config: ProductConfig) -> list[dict]:
+    """The answers to choices the person overruled since the chat last looked."""
+    folder = config.root / DECISIONS
+    items = []
+    for path in sorted(folder.glob("choice-*.yaml")) if folder.is_dir() else []:
+        record = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if not record.get("overruled") or record.get("overrule_seen"):
+            continue
+        record["overrule_seen"] = True
+        path.write_text(
+            yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8"
+        )
+        items.append(
+            {"kind": "overrule", "choice": record.get("choice"), "reason": record["overruled"]}
+        )
+    return items
+
+
+def overrule_choice(root: Path, cid: str, reason: str) -> bool:
+    """The person took back the approver_bot's answer to a choice: marked for its
+    memory, as an overrule on a pull request is; whether one was marked."""
+    path = Path(root) / DECISIONS / f"choice-{cid}.yaml"
+    if not path.is_file():
+        return False
+    record = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    record["overruled"] = reason or "the person overruled it"
+    path.write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return True
 
 
 # ── what the chat calls ────────────────────────────────────────────────────
@@ -280,7 +473,8 @@ def next_items(config: ProductConfig, host, repo: str) -> list[dict]:
     waits for a person and whose head it has not decided."""
     from tools.watch_reviews_tool import waits_for_person
 
-    items = []
+    items = _waiting_choices(config, time.time())  # the orchestrator waits on these
+    items += _overruled_choices(config)
     folder = config.root / STOPPED
     for path in sorted(folder.glob("*.yaml")) if folder.is_dir() else []:
         stop = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -358,7 +552,7 @@ def _body(record: dict, note: str = "") -> str:
         words = f"proposes: {record['verdict'].replace('_', ' ')}; the person decides"
     text = yaml.safe_dump(record, sort_keys=False, allow_unicode=True)
     return (
-        f"**approver_bot** {words}.{note}\n\n{record['reason']}\n\n"
+        f"> {BAR}**APPROVER_BOT** {words}.{note}\n>\n> {BAR}{record['reason']}\n\n"
         f"```yaml approver_bot_decision\n{text}```\n"
     )
 
@@ -430,11 +624,14 @@ def decide(
 
 def _keep(config: ProductConfig, number: int, head: str, record: dict) -> None:
     """The decision for the memory, and the count toward a fresh chat."""
+    _keep_record(config, f"{number}-{head[:7]}", {"pull_request": number, **record})
+
+
+def _keep_record(config: ProductConfig, name: str, record: dict) -> None:
     folder = config.root / DECISIONS
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{number}-{head[:7]}.yaml").write_text(
-        yaml.safe_dump({"pull_request": number, **record}, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
+    (folder / f"{name}.yaml").write_text(
+        yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
     count = config.root / COUNT
     count.parent.mkdir(parents=True, exist_ok=True)
@@ -487,6 +684,8 @@ def main(argv: list[str] | None = None) -> int:
     which.add_argument("--request-retry", action="store_true", help="retry a stopped review")
     parser.add_argument("--wait", type=int, default=0, help="--next: seconds to wait for work")
     parser.add_argument("--pull-request", type=int)
+    parser.add_argument("--choice", help="--decide: the ID of a choice --next listed")
+    parser.add_argument("--select", type=int, help="--decide --choice: the option chosen")
     parser.add_argument("--verdict", choices=["approve", "request_changes", "ask_person"])
     parser.add_argument("--reason")
     parser.add_argument("--source", action="append", default=[], help="PATH=WHY")
@@ -502,6 +701,13 @@ def main(argv: list[str] | None = None) -> int:
             if args.pull_request is None:
                 parser.error("--request-retry needs --pull-request N")
             print(request_retry(config, args.pull_request))
+            return 0
+        if args.decide and args.choice:
+            if not args.reason:
+                parser.error("--decide --choice needs --reason")
+            print(
+                answer_choice(config, args.choice, args.select, args.reason, _sources(args.source))
+            )
             return 0
         host = read_host()
         repo = repository(config.root)

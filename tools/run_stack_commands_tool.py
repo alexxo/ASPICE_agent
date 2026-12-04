@@ -62,7 +62,7 @@ TIMEOUT = 900  # seconds per command
 # The stack areas whose rows the framework runs, under the name a kept run carries.
 CHECKS = {"lint": "lint", "format": "format", "static_analysis": "static-analysis"}
 SCANS = {"secrets_scanner": "secrets", "dependencies_scanner": "dependencies"}
-# The plan's suites whose test_files tell each level's test files apart.
+# The plan's sections whose suites' test_files tell each level's test files apart.
 TEST_FILES = {
     "unit": "test_files",
     "integration": "integration_test_files",
@@ -118,10 +118,12 @@ def read_stack(config: ProductConfig) -> dict | None:
     security_scans (secrets, dependencies) from the chosen rows of their areas;
     suites from the sections of a valid verification plan, each given the
     version and version_command of the test_runner row its tool names; and the
-    unit, integration, software and validation suites' test_files as
-    test_files, integration_test_files, software_test_files and
-    validation_test_files. A suite whose tool names no test_runner row is left
-    out — reporting it is check_verification_plan_gate's job (UNKNOWN_TOOL)."""
+    test_files of every suite of the unit, integration, software and
+    validation sections, joined per section, as test_files,
+    integration_test_files, software_test_files and validation_test_files
+    (FB-14: the software level's e2e and bench files are its test files
+    too). A suite whose tool names no test_runner row is left out —
+    reporting it is check_verification_plan_gate's job (UNKNOWN_TOOL)."""
     if not config.stack_file.is_file():
         return None
     try:
@@ -143,7 +145,8 @@ def read_stack(config: ProductConfig) -> dict | None:
     }
     runners = {row["tool"]: row for row in chosen if row["area"] == "test_runner"}
     view["suites"] = {}
-    for name, entry in plan_suites(config).items():
+    levels: dict[str, list[str]] = {}
+    for section, name, entry in _plan_entries(config):
         runner = runners.get(entry["tool"])
         if runner is None:
             continue
@@ -152,24 +155,31 @@ def read_stack(config: ProductConfig) -> dict | None:
             "version": runner["version"],
             "version_command": runner["version_command"],
         }
-        if name in TEST_FILES:
-            view[TEST_FILES[name]] = entry["test_files"]
+        level = levels.setdefault(TEST_FILES[section], [])
+        level += [p for p in entry.get("test_files", []) if p not in level]
+    view.update(levels)
     return view
 
 
 def plan_suites(config: ProductConfig) -> dict[str, dict]:
     """Every suite of a valid verification plan, by name, whatever its section;
     empty otherwise — the plan's form is check_verification_plan_gate's to report."""
+    return {name: entry for _, name, entry in _plan_entries(config)}
+
+
+def _plan_entries(config: ProductConfig) -> list[tuple[str, str, dict]]:
+    """Every suite of a valid verification plan as (section, name, entry); empty
+    otherwise."""
     path = config.verification_plan_file
     blocks = read_yaml_blocks(path, "verification_plan") if path.is_file() else []
     if len(blocks) != 1 or blocks[0].error or validate(blocks[0].data, "verification_plan"):
-        return {}
+        return []
     plan = blocks[0].data
-    return {
-        name: entry
-        for section in ("unit", "integration", "software", "validation")
+    return [
+        (section, name, entry)
+        for section in TEST_FILES
         for name, entry in plan.get(section, {}).get("suites", {}).items()
-    }
+    ]
 
 
 def _row_command(row: dict) -> dict:

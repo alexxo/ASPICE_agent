@@ -1707,7 +1707,10 @@ as the proposal), the questions of checkpoint 2, the decision at checkpoints
 approvals asked for on an issue (each option naming its command), and a
 review the watcher stopped. What the person needs to decide — a review page,
 a summary, a report — is shown before the choice, never inside it. Appendix
-A.1, *One pattern for every decision*.
+A.1, *One pattern for every decision*. With the approver_bot running, a
+terminal choice goes to it first: its lines on the card start with
+*┃ APPROVER_BOT*; it decides a choice marked *routine* only in its deciding
+modes, and proposes otherwise.
 
 **One layout for the person.** Every page a person reads, and every card,
 comes from one renderer, *tools/render_page_tool.py*: a title, one line of
@@ -2463,10 +2466,10 @@ and format).
 | *tools/file_framework_feedback_tool.py* | Files a feedback entry as an issue of the framework's repository with the person's GitHub login, after their approval of what *--show* prints, and keeps the product's part of the entry with the issue's link |
 | *gates/sup/verify_delivery_reviewed_gate.py* | Always-on, from the quality assurance stage: a pull request, the reviewer agent's approval of its head with the checklist and review record, a person's where the classification asks, the person's answers |
 | *gates/sup/verify_approver_bot_decisions_gate.py* | Always-on, from the quality assurance stage: where the approver_bot may stand in for a person — its own account, a valid decision record for the head, a mode the configuration allows that reaches the question, no red line, no critical product; its misuse reported until a person approves the head |
-| *tools/run_approver_bot_session_tool.py* | The approver_bot's launcher: the mode asked before the chat starts, among those *approver_bot_config.yaml* allows; its chat from *~/.aspice_agent_secrets/.env* with its own token, fresh after ten decisions; and what the chat calls — what waits (--next), a decision posted with its record (--decide, a comment wherever it may not stand in), one retry of a stopped review (--request-retry) |
+| *tools/run_approver_bot_session_tool.py* | The approver_bot's launcher: the mode asked before the chat starts, among those *approver_bot_config.yaml* allows; its chat from *~/.aspice_agent_secrets/.env* with its own token, fresh after ten decisions, named in *.qf/approver_bot/session.yaml* while it runs; and what the chat calls — what waits (--next: the orchestrator's choices first), a decision posted with its record (--decide, a comment wherever it may not stand in), an answer to a choice (--decide --choice), one retry of a stopped review (--request-retry) |
 | *tools/recall_approver_bot_memory_tool.py*, *tools/index_approver_bot_memory_tool.py*, *adapters/embed_approver_bot_memory_adapter.py* | The approver_bot's memory: the records a change traces to, whole, then the most similar passages of a local index (Ollama embeddings, plain SQLite) up to a budget; too many linked records hand the decision to the person |
 | *agent/run_approver_bot_agent.md*, *skills/sup/decide_as_approver_bot_skill* | The approver_bot's runbook and rulebook: decide from the person's intent and records, never the author's words; the red lines stay the person's |
-| *contracts/approver_bot_config_contract.v1.schema.json*, *contracts/approver_bot_decision_contract.v1.schema.json*, *contracts/approver_bot_intent_brief_contract.v1.schema.json*, *templates/approver_bot_config.yaml* | How far the approver_bot may decide, each decision's record, and the person's intent brief |
+| *contracts/approver_bot_config_contract.v1.schema.json*, *contracts/approver_bot_decision_contract.v1.schema.json*, *contracts/approver_bot_answer_contract.v1.schema.json*, *contracts/approver_bot_intent_brief_contract.v1.schema.json*, *templates/approver_bot_config.yaml* | How far the approver_bot may decide, each decision's and each answer's record, and the person's intent brief |
 | *tests/consistency/test_rulebook.py* | The rulebook is complete (SUP.1 BP2): every gate script belongs to a practice, every gate a practice names is built or planned |
 | *tests/journey/test_sup1_quality_assurance.py* | Stage 9 on the Python product with a recorded host: the reviewer agent's approval moves the product to the end of the flow |
 | *contracts/release_contract.v1.schema.json* | Configuration management stage: one release record — version, configuration items changed since the previous release, framework version (SUP.8 BP5–BP7) |
@@ -4472,6 +4475,22 @@ label together.
   sqlite-vec — the product sessions' Python cannot load extensions. The index
   is rebuilt locally and never committed.
 
+  **The orchestrator's choices** (FB-16, D130 A). The orchestrator's own
+  choices — how a change is delivered, what to do while a fault stands —
+  reached only the person in the terminal, so routine questions waited for
+  them while the approver_bot ran idle (S 5, O 7, D 2: RPN 70). *Chosen:*
+  the orchestrator hands each terminal choice to a running approver_bot and
+  waits a few minutes; within the mode, as on pull requests, it proposes, and
+  in *bot_decides_routine* and *bot_decides_all* it decides the choices the
+  orchestrator marked routine — settled by the person's records, never a red
+  line. Its lines start with *┃ APPROVER_BOT*, so the person sees at a glance
+  who proposed or decided what; Y is offered only when the proposals agree; an
+  overrule told to the orchestrator reaches its memory. Every answer carries
+  its record (*approver_bot_answer.v1*) in the choices folder and its decision
+  log. *Not taken:* proposals only, never answers — in the deciding modes the
+  person would still answer every routine card; terminal choices left the
+  person's — the person asked for the approver_bot to take them.
+
 - **The coder runs what its line allows** (FB-82 of wp_publisher). The
   coder's line allowed the stack's commands by their start, and nothing told
   the coder so: it ran commands with pipes and `&&`, an interpreter's path,
@@ -4936,6 +4955,18 @@ label together.
   leave main red (FB-76's alternative) — the architecture is derived from
   the approved requirements only after that merge, so the change could never
   proceed.
+- **A change request's new unit before its tests** (2026-12-04, Alex, D129
+  A, FB-15). A change request that added a unit to a built component's
+  design could not deliver its design: the finished stage 5 failed at once on
+  the unit's missing stub and test, so the stage 4 pull request never turned
+  green (S 8, O 6, D 2: RPN 96). *Chosen:* as for a changed requirement
+  (FB-76), a finding naming a unit added or changed in the detailed design
+  since a later stage was recorded done is that stage's work to come,
+  reported until it is recorded again; every other finding stays enforced,
+  and every finding while a release is proposed. *Not taken:* every unit of a
+  component meeting a changed requirement (FB-15's proposal) — it would hide
+  findings of units the change never touched; stages 4 to 6 of a change
+  request in one pull request — it changes the delivery desk for one case.
 - **Who decides a design choice** (2026-10-29, Alex, D1–D3 A). *Chosen:* the
   person only when a critical requirement depends on it — criticality high,
   or kind security, as checkpoint 2 approved — asked as the one card with a
@@ -5255,6 +5286,12 @@ label together.
 - **Observability definitions** (2026-10-11, D44 option A). *Chosen:* checked
   now; their deployment at release. *Not taken:* B — the whole gate at release,
   where a missing alarm shows up late.
+- **A level's test files** (2026-12-04, FB-14). Only the suite named
+  *software* gave the software level its test files, so a plan whose e2e
+  suite named other files left their passing tests unread (S 6, O 5, D 3:
+  RPN 90). *Chosen:* each level's test files are those of every suite of its
+  section of the plan. *Not taken:* telling products to cover every file with
+  the software suite's pattern — a rule the plan's form cannot show.
 - **Who writes a unit or integration measurement** (2026-10-29, FB-67). The
   plan, the suites and the gate already read a measurement from any suite,
   but only stage 8's plugin said to write one, under the software tests

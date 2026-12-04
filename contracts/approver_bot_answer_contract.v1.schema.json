@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "approver_bot_answer_contract.v1",
+  "title": "approver_bot_answer.v1",
+  "description": "The approver_bot's answer to a choice the orchestrator handed it (agent/ask_person_tool.py --approver-bot-wait, D130 A): .qf/approver_bot/choices/<choice>.answer.yaml, written by run_approver_bot_session_tool --decide --choice, and kept in its decision log. An answer stands in for the person only in bot_decides_routine and bot_decides_all on a choice marked routine; anything else is a proposal the person answers; no select leaves the choice to the person.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mode",
+    "choice",
+    "kind",
+    "reason",
+    "sources",
+    "model"
+  ],
+  "properties": {
+    "mode": {
+      "description": "The mode the session ran in, chosen by the person at its start.",
+      "enum": [
+        "bot_proposes_person_decides",
+        "bot_decides_routine",
+        "bot_decides_all"
+      ]
+    },
+    "choice": {
+      "description": "The choice's ID: the first 12 hex digits of the SHA-256 of the choice.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{12}$"
+    },
+    "kind": {
+      "description": "answer: it decided in the person's place; proposal: the person answers, seeing it.",
+      "enum": [
+        "proposal",
+        "answer"
+      ]
+    },
+    "select": {
+      "description": "The option chosen, numbered from 1 as the choice's select. Left out: the approver_bot leaves the choice to the person, with the reason.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "reason": {
+      "description": "Why, in one or two sentences, from the sources.",
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "description": "The records the answer rests on, each with why it was read.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "why"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "model": {
+      "description": "The LLM the session ran on: its command's --model, else the program's name.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "answer"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "select"
+        ],
+        "properties": {
+          "sources": {
+            "minItems": 1
+          },
+          "mode": {
+            "enum": [
+              "bot_decides_routine",
+              "bot_decides_all"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

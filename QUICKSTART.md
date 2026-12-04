@@ -610,7 +610,8 @@ The agent prepares one pull request; the person does the rest:
    `ollama serve` and `ollama pull nomic-embed-text` (Linux and Windows:
    https://ollama.com/download). With `links_only`, nothing.
 4. *The person:* the chat's line in `~/.aspice_agent_secrets/.env`, with the
-   rights its runbook needs and no more — with Claude:
+   rights its runbook needs and no more; add `--model <model>` to choose its
+   LLM, which its records then name — with Claude:
 
 ```sh
 QF_COMMAND_TO_START_APPROVER_BOT_SESSION=claude {prompt} --permission-mode dontAsk --allowedTools "Read(//**),Bash(gh pr diff *),Bash(gh pr view *),Bash(python */.framework/tools/run_approver_bot_session_tool.py *),Bash(python3 */.framework/tools/run_approver_bot_session_tool.py *),Bash(python */.framework/tools/recall_approver_bot_memory_tool.py *),Bash(python3 */.framework/tools/recall_approver_bot_memory_tool.py *)"
@@ -630,6 +631,12 @@ python .framework/tools/run_approver_bot_session_tool.py --root .
    approve, and later `bot_decides_all` (checkpoints 1 to 3). To take a
    decision back, comment `/approver_bot-overrule <why>` on its pull request;
    to keep one for yourself, `/approver_bot-ask-me`.
+
+   The orchestrator's own choices in the product window go to it first: its
+   lines on the card start with `┃ APPROVER_BOT`. You still answer them in
+   the product window; in `bot_decides_routine` and `bot_decides_all` it
+   decides the routine ones itself, and you overrule one by telling the
+   orchestrator `overrule: <why>`.
 
 ## Upgrading an existing product
 
