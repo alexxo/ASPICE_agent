@@ -35,6 +35,17 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.8.0] - 2026-12-04
+
+The approver_bot answers the orchestrator's choices in the terminal, a change request's new unit no longer blocks its design, and the e2e files count as software-level tests.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+| To let the approver_bot take the orchestrator's choices, start it as before (`start_work_sessions.sh` opens its window); nothing else to change | — | optional |
+
 ### Added
 
 - **The approver_bot answers the orchestrator's choices** (`agent/ask_person_tool.py`, `tools/run_approver_bot_session_tool.py`, `contracts/approver_bot_answer_contract.v1.schema.json`, `contracts/choice_contract.v1.schema.json`, `agent/run_aspice_agent.md`, `agent/run_approver_bot_agent.md`). A choice the orchestrator put to the person in the terminal reached only the person, so routine delivery questions waited for them while the approver_bot ran with nothing to do. With `--approver-bot-wait S`, `ask_person_tool` hands the choice to the approver_bot when one runs for the product (`.qf/approver_bot/session.yaml`, written by its launcher), through `.qf/approver_bot/choices/`, and waits up to S seconds. The approver_bot sees it first in `--next` and answers with `--decide --choice ID [--select N]`, an `approver_bot_answer.v1` record also kept in its decision log. In `bot_decides_routine` and `bot_decides_all` it decides a choice marked `routine: true` (choice.v1): the card shows its answer and the tool exits 3 with `Decided: N`; anything else is a proposal on the person's card, where Y is offered only when every proposal names the same option. Its lines start with `┃ APPROVER_BOT`, on a card and quoted in its pull request decisions; the person overrules an answer by telling the orchestrator, which records it for the approver_bot's memory (`--overrule`). Appendix A.1 *The approver_bot*. Origin: FB-16 (Create_00_Input_excel), issue #34.
