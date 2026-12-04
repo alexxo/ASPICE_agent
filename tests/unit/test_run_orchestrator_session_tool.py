@@ -14,8 +14,10 @@ from product_builder import QF, commit_all
 from tools.run_orchestrator_session_tool import (
     MARKER,
     SETTING,
+    STARTED,
     RestartError,
     main,
+    request_done,
     request_restart,
     run,
 )
@@ -215,3 +217,58 @@ def test_a_command_without_the_prompt_is_refused(tmp_path):
     root = _product(tmp_path, command="claude")
     with pytest.raises(SessionError, match="no {prompt}"):
         run(root, env={}, start=None)
+
+
+# ── a fresh session after a task or a stage (D132 B) ───────────────────────
+
+
+def _started(root: Path, when: int) -> None:
+    (root / STARTED).parent.mkdir(parents=True, exist_ok=True)
+    (root / STARTED).write_text(f"{when}\n", encoding="utf-8")
+    os.utime(root / STARTED, (when, when))
+
+
+def test_a_finished_task_with_an_updated_document_asks_for_a_fresh_session(tmp_path):
+    root = _product(tmp_path)
+    _started(root, 1_000_000)
+    _feature_document(root, 1_000_060)
+    assert request_done(root, "unit tests of\nreader") == []
+    assert (root / MARKER).read_text(encoding="utf-8") == "done: unit tests of reader\n"
+
+
+def test_a_document_not_updated_in_this_session_writes_no_marker(tmp_path):
+    root = _product(tmp_path)
+    _feature_document(root, 1_000_000)
+    _started(root, 1_000_060)
+    assert [f.rule for f in request_done(root, "a task")] == ["STATE_DOCUMENT_NOT_UPDATED"]
+    assert not (root / MARKER).exists()
+
+
+def test_a_session_the_launcher_did_not_start_cannot_ask(tmp_path):
+    root = _product(tmp_path)
+    with pytest.raises(RestartError, match="not started by the launcher"):
+        request_done(root, "a task")
+    assert main(["--request-restart", "--root", str(root)]) == 2
+
+
+def test_the_launcher_marks_the_start_and_names_what_was_done(tmp_path):
+    root = _product(tmp_path)
+
+    class Done(FakeSession):
+        def poll(self):
+            assert (self.root / STARTED).is_file()
+            if self.polls == 2 and self.asks:
+                (self.root / MARKER).parent.mkdir(parents=True, exist_ok=True)
+                (self.root / MARKER).write_text("done: stage 5 recorded\n", encoding="utf-8")
+                self.asks = False
+            return super().poll()
+
+    first, second = Done(root, asks=True), FakeSession(root, asks=False)
+    code, started, notes, lines = _launch(root, [first, second], keys=[False])
+    assert code == 0 and len(started) == 2
+    assert lines == [
+        "Done: stage 5 recorded. A fresh session starts in 15 s. Press any key to stay."
+    ]
+    assert notes == [
+        "Create_00_Input_excel: Done: stage 5 recorded, a fresh session starts in 15 s"
+    ]

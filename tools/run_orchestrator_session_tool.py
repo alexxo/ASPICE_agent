@@ -26,6 +26,17 @@ any key to stay. A key stops the launcher, the ended session kept for the
 agent's own resume (claude --resume); otherwise the fresh session starts. A
 session the person ends themselves, with no marker, stops the launcher too.
 
+Between merges, the agent asks for a fresh session at each natural boundary —
+a task finished, a stage recorded as done — so a session never carries more
+than one piece of work (D132 B):
+
+    python tools/run_orchestrator_session_tool.py --request-restart --done TEXT [--root P]
+
+which writes the marker only when the newest feature document was updated
+since this session started (.qf/sessions/started, written by the launcher as
+it starts each session); STATE_DOCUMENT_NOT_UPDATED otherwise. The launcher
+then shows: Done: TEXT. A fresh session starts in 15 s. Press any key to stay.
+
 A stop signal (SIGTERM, e.g. the person's end-of-day script) ends the launcher
 cleanly: it ends the running session as on a restart, which keeps it for the
 agent's own resume, and starts no new one.
@@ -59,10 +70,11 @@ from tools.emit_findings_tool import Finding  # noqa: E402
 from tools.read_product_config_tool import ConfigError, read_product_config  # noqa: E402
 from tools.start_session_tool import AUTHOR_ENV, SessionError, _product, read_env  # noqa: E402
 
-__all__ = ["MARKER", "SETTING", "request_restart", "run"]
+__all__ = ["MARKER", "SETTING", "STARTED", "request_done", "request_restart", "run"]
 
 SETTING = "QF_COMMAND_TO_START_ORCHESTRATOR_SESSION"
 MARKER = Path(".qf") / "sessions" / "restart"
+STARTED = Path(".qf") / "sessions" / "started"  # the running session's start (N34)
 TASKS = Path(".qf") / "tasks"
 GRACE = 20  # seconds the session has to finish its answer after the marker
 COUNTDOWN = 15  # seconds the person has to stay
@@ -114,6 +126,34 @@ def request_restart(root: Path, pull_request: int) -> list[Finding]:
     marker = root / MARKER
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(f"pull_request: {pull_request}\n", encoding="utf-8")
+    return []
+
+
+def request_done(root: Path, done: str) -> list[Finding]:
+    """Write the restart marker after a finished task or a recorded stage, once the
+    feature document was updated in this session (D132 B)."""
+    root = Path(root)
+    started = root / STARTED
+    if not started.is_file():
+        raise RestartError(
+            "This session was not started by the launcher (no .qf/sessions/started): a "
+            "fresh session needs the person's launcher, tools/run_orchestrator_session_tool.py."
+        )
+    documents = sorted((root / TASKS).glob("*.md"), key=lambda p: p.stat().st_mtime)
+    if not documents or documents[-1].stat().st_mtime < started.stat().st_mtime:
+        where = documents[-1].relative_to(root).as_posix() if documents else TASKS.as_posix()
+        return [
+            Finding(
+                "STATE_DOCUMENT_NOT_UPDATED",
+                where,
+                None,
+                "The feature document was not updated in this session: mark the task done "
+                "and write the next step, so the fresh session starts there; then ask again.",
+            )
+        ]
+    marker = root / MARKER
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"done: {' '.join(done.split())}\n", encoding="utf-8")
     return []
 
 
@@ -217,8 +257,11 @@ def run(
     session_env = product_env(dict(os.environ if env is None else env), config.root)
     marker = config.root / MARKER
     product = _product(config.root)
+    started = config.root / STARTED
     while True:
         marker.unlink(missing_ok=True)
+        started.parent.mkdir(parents=True, exist_ok=True)
+        started.write_text(f"{int(time.time())}\n", encoding="utf-8")
         child = start(command(prompt), cwd=config.root, env=session_env)
         while child.poll() is None and not marker.exists() and not stopping():
             sleep(POLL)
@@ -226,20 +269,19 @@ def run(
             return _stopped(child, marker, out)
         if not marker.exists():
             return 0
-        pull_request = marker.read_text(encoding="utf-8").split(":")[-1].strip()
+        kind, _, value = marker.read_text(encoding="utf-8").partition(":")
+        value = value.strip()
+        said = f"Done: {value}" if kind == "done" else f"PR #{value} merged"
         waited = 0
         while child.poll() is None and waited < grace and not stopping():
             sleep(POLL)
             waited += POLL
         if stopping():
             return _stopped(child, marker, out)
-        notify(f"{product}: PR #{pull_request} merged, a fresh session starts in {countdown} s")
+        notify(f"{product}: {said}, a fresh session starts in {countdown} s")
         stop(child)
         marker.unlink(missing_ok=True)
-        out(
-            f"PR #{pull_request} merged. A fresh session starts in {countdown} s. "
-            "Press any key to stay."
-        )
+        out(f"{said}. A fresh session starts in {countdown} s. Press any key to stay.")
         if key_pressed(countdown):
             out("Staying: no new session. The ended one is kept: resume it with your agent.")
             return 0
@@ -259,13 +301,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--request-restart", action="store_true", help="after a merge")
     parser.add_argument("--pull-request", type=int, help="the merged pull request")
+    parser.add_argument("--done", help="--request-restart: the task or stage just finished")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     args = parser.parse_args(argv)
     try:
         if args.request_restart:
-            if args.pull_request is None:
-                raise RestartError("--request-restart needs --pull-request N.")
-            findings = request_restart(args.root, args.pull_request)
+            if (args.pull_request is None) == (args.done is None):
+                raise RestartError("--request-restart needs --pull-request N or --done TEXT.")
+            if args.done is not None:
+                findings = request_done(args.root, args.done)
+            else:
+                findings = request_restart(args.root, args.pull_request)
             done = "refused" if findings else "requested"
             report = {"restart": done, "marker": MARKER.as_posix()}
             report["findings"] = [

@@ -463,8 +463,9 @@ python .framework/tools/run_orchestrator_session_tool.py --root .
 
 The launcher asks the session to follow `.framework/agent/run_aspice_agent.md`
 and labels it with the product for the cost dashboard (step 10). After each
-merged pull request the agent asks for a fresh session: a notification
-appears, the session ends, and the window shows *PR #n merged. A fresh session
+merged pull request, each finished task and each stage recorded as done, the
+agent asks for a fresh session: a notification appears, the session ends, and
+the window shows *PR #n merged.* or *Done: <the task>.*, then *A fresh session
 starts in 15 s. Press any key to stay.* The fresh session reads the feature
 document first and goes on where the last one stopped; a key keeps the ended
 session for the agent's own resume (`claude --resume`) and starts none. A

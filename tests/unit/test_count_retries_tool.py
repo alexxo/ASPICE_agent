@@ -125,3 +125,22 @@ def test_a_pass_starts_a_new_round(tmp_path):
     assert (state["decision"], state["attempts"]) == ("escalate", 8)
     report = (tmp_path / state["escalation_report"]).read_text()
     assert "attempt 5" in report and "attempt 3" not in report
+
+
+def test_a_retry_names_each_finding_in_one_line(tmp_path, capsys, monkeypatch):
+    """D132 B: what to fix comes with the decision; the session needs no second look."""
+    import io
+    import json
+
+    from agent.count_retries_tool import main
+
+    gates = _fail(3)
+    gates[0]["findings"][0]["message"] = "x" * 300
+    doc = {"result": "fail", "gates": gates}
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(doc)))
+    assert main(["record", "--stage", "architecture", "--root", str(tmp_path)]) == 0
+    state = json.loads(capsys.readouterr().out)
+    assert state["decision"] == "retry"
+    (line,) = state["findings"]
+    assert line.startswith("- check_glossary_gate UNDEFINED_TERM f.md:3 — xxx")
+    assert line.endswith("…") and len(line) < 220

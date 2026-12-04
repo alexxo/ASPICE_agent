@@ -34,7 +34,10 @@ release: while a release is proposed, every stage is enforced. Every gate not
 run is listed under not_run with its reason: stage_not_reached, planned, or
 no_host.
 
-    python agent/resolve_stage_tool.py [--root PRODUCT] [--check]
+    python agent/resolve_stage_tool.py [--root PRODUCT] [--check] [--brief]
+
+--brief prints a few lines instead of the JSON, for the agent's session: the
+stage, its status and why, then every finding, one line each (D132 B).
 
 With --check — the product CI's command — the exit code is 1 when there are
 findings, or the configuration is invalid.
@@ -61,7 +64,7 @@ from agent.read_stages_tool import (  # noqa: E402
     read_stages,
 )
 from agent.record_checkpoint_tool import current_approval  # noqa: E402
-from agent.run_gates_tool import passed, run_gates  # noqa: E402
+from agent.run_gates_tool import brief, cut_note, passed, run_gates  # noqa: E402
 from tools.read_approvals_tool import (  # noqa: E402
     checkpoint_due,
     checkpoint_of,
@@ -333,13 +336,32 @@ def _not_run(walked, ahead, skipped) -> list[dict]:
     return unique
 
 
+def brief_state(state: dict) -> list[str]:
+    """The state in a few lines for the agent's session (D132 B): the stage, its
+    status and why, then every finding and every reported one, one line each."""
+    where = f"stage {state.get('number', '-')} {state['stage']}" if state["stage"] else "no stage"
+    lines = [f"{where}: {state['status']} — {state['reason']}"]
+    if state["done"]:
+        lines.append("done: " + ", ".join(state["done"]))
+    lines += brief(state["findings"])
+    if state.get("reported"):
+        lines += brief(state["reported"], "reported (not failing)")
+    if state.get("not_run"):
+        lines.append(f"not run: {len(state['not_run'])} gates (run without --brief to list them)")
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--check", action="store_true", help="exit 1 when reached gates fail")
+    parser.add_argument("--brief", action="store_true", help="a few lines, not the JSON")
     args = parser.parse_args(argv)
     state = resolve_stage(args.root)
-    print(json.dumps(state, indent=2))
+    if args.brief:
+        print("\n".join(cut_note(brief_state(state))))
+    else:
+        print(json.dumps(state, indent=2))
     if args.check and state["findings"]:
         return 1
     return 0

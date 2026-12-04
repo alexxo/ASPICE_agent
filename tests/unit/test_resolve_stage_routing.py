@@ -291,3 +291,14 @@ def test_the_detailed_design_keeps_its_own_units_findings(world, tmp_path):
     world.units = {"detailed_design": ["check-model"]}
     world.failing = {"check_detailed_design_contract_gate": [NEW_UNIT]}
     assert _resolve(tmp_path)["status"] == "gates_failing"
+
+
+def test_the_brief_state_lists_every_finding_in_one_line(world, tmp_path, capsys):
+    """D132 B: the agent's session reads a few lines, not the JSON."""
+    world.failing = {"verify_test_first_gate": [("MISSING_STUB", "m" * 400), "TEST_NOT_FAILING"]}
+    assert resolver.main(["--root", str(tmp_path), "--brief"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("stage 5 unit_tests: gates_failing")
+    assert any(line.startswith("- MISSING_STUB . — mmm") and line.endswith("…") for line in lines)
+    assert any(line.startswith("- TEST_NOT_FAILING . — TEST_NOT_FAILING") for line in lines)
+    assert lines[-1].startswith("(messages cut at 160 characters")

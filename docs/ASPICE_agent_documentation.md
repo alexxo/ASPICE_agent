@@ -4620,6 +4620,23 @@ label together.
   *Not taken:* a notification only, the person typing */exit* (D71 A);
   a restart on context size; ending the session before the feature document
   is current.
+- **A fresh session after every task, and short output** (2026-12-04, Alex
+  D132 B). In Create_00 the orchestrator was 78 % of the cache reads, and a
+  few long sessions most of them: one grew from 39k to 338k tokens over 126
+  steps without compacting, so its later steps each read about 300k again
+  (30 M in all). What entered it was the agent's own output (about 58 %),
+  command output (26 %) and files read (17 %). *Chosen:* the orchestrator
+  also asks for a fresh session after each task of its feature document and
+  after recording a stage (*--request-restart --done*, refused until the
+  document was updated in this session, *.qf/sessions/started*): an
+  estimated 40–60 % fewer cache reads. And it keeps the conversation small:
+  a large file found first and read in parts, a log's failing part only,
+  GitHub's fields with *--jq*, and the framework's state and gates with
+  *--brief* — one line per finding, every finding kept, messages cut at 160
+  characters; a retry names its findings the same way. *Not taken:* RAG for
+  the building sessions — it shrinks only the files read, mostly files the
+  agent must change whole (about 5–10 %); restarts only, measured first —
+  both together lose only the split of what each saved.
 
 ### A.2 Diagram and requirements stages — stages 1 and 2
 

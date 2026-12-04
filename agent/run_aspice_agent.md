@@ -104,7 +104,7 @@ the report belongs to the tree, so every change — a stage done record or an
 approval included — needs it again:
 `python <framework>/tools/write_verification_report_tool.py --root <product>`.
 
-Run `python <framework>/agent/resolve_stage_tool.py --root <product>` and act on
+Run `python <framework>/agent/resolve_stage_tool.py --root <product> --brief` and act on
 `status`:
 
 | status | What you do |
@@ -152,6 +152,31 @@ attempts log — and holds:
 Update it after every task. On resume, read it first and reconcile it with what
 is on disk: the work products and the gate results decide, the document only
 says where you were.
+
+**A fresh session after every task** (D132 B). Every step of this session
+reads the whole conversation again, so a session that carries several tasks
+pays for all of them on every step. Once a task of the list is done — its
+work committed, the document updated with the next step — ask for a fresh
+session as your **last action**:
+
+`python <framework>/tools/run_orchestrator_session_tool.py --request-restart --done "<the task, in a few words>" --root <product>`
+
+Exit 0: end your answer with one line, *Done: <the task>; a fresh session
+takes over from the feature document*, and do nothing more. Exit 1
+(STATE_DOCUMENT_NOT_UPDATED): update the document, then ask again. Exit 2:
+this session was not started by the person's launcher; go on in this one.
+Never ask in the middle of a task, nor while a person or the approver_bot is
+answering you.
+
+**Keep the conversation small** (D132 B). What a command prints stays in this
+session and is read again on every later step:
+
+- a large file: find the place first (`rg -n`), then read only those lines;
+  read a whole file only when you change or check all of it;
+- a log or a CI run: only the failing step, or its last lines;
+- GitHub: only the fields you need (`--jq`), never every comment;
+- the framework's state and gates: `--brief`, one line per finding; run
+  without it only to see a message cut at 160 characters.
 
 ## 6. Work
 
@@ -375,8 +400,8 @@ initiator for `/confirm-change`; then close the issue.
 
 | decision | What you do |
 |---|---|
-| `pass` | If the stage has no closing checkpoint (stages 3 to 10; stage 3 after its components), record it as done: `python <framework>/agent/record_stage_done_tool.py --stage <stage> --root <product>`, and commit the record with the stage's work. From then on the stage is enforced: a change that breaks it fails CI. Go back to step 3: the product moves on, or waits for its checkpoint. |
-| `retry` | Go back to step 6 with the findings. `retries_left` says how many remain: only failing attempts in a row count, and a pass starts a new round. |
+| `pass` | If the stage has no closing checkpoint (stages 3 to 10; stage 3 after its components), record it as done: `python <framework>/agent/record_stage_done_tool.py --stage <stage> --root <product>`, and commit the record with the stage's work. From then on the stage is enforced: a change that breaks it fails CI. Update the feature document and ask for a fresh session (`--request-restart --done "stage <n> recorded"`, step 5); the fresh one goes back to step 3: the product moves on, or waits for its checkpoint. |
+| `retry` | Go back to step 6 with the findings: `findings` lists them, one line each. `retries_left` says how many remain: only failing attempts in a row count, and a pass starts a new round. |
 | `escalate` | Stop. Give the architect the `escalation_report` — the findings of every attempt — then ask as a choice: they fix the work, they give guidance for a new round (the words follow), or the work stops; propose the one the report supports. For a new round, run `count_retries_tool.py reset` and go back to step 6. |
 
 ## 8. Checkpoint

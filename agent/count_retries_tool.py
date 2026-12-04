@@ -143,12 +143,23 @@ def main(argv: list[str] | None = None) -> int:
     except UnknownStage as err:
         print(str(err), file=sys.stderr)
         return 2
+    results = None
     if args.action == "record":
         doc = json.load(sys.stdin)
-        record_attempt(args.root, args.stage, doc.get("gates", doc), args.component)
+        results = doc.get("gates", doc)
+        record_attempt(args.root, args.stage, results, args.component)
     elif args.action == "reset":
         reset(args.root, args.stage, args.component)
-    print(json.dumps(decide(args.root, args.stage, args.component), indent=2))
+    state = decide(args.root, args.stage, args.component)
+    if results is not None and state["decision"] == "retry":
+        # What to fix, one line each, so the session needs no second look (D132 B).
+        from agent.run_gates_tool import brief
+
+        found = [{**f, "gate": r["gate"]} for r in results for f in r.get("findings", [])]
+        if args.component:
+            found = [f for f in found if in_component_folder(f["file"], args.component)] or found
+        state["findings"] = brief(found)[1:]
+    print(json.dumps(state, indent=2, ensure_ascii=False))
     return 0
 
 

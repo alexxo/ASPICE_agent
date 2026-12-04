@@ -7,7 +7,12 @@ they run in parallel. The results come back in the order asked for. A gate
 that does not exist, crashes, or prints something that is not findings.v1 is a
 failed gate (GATE_MISSING, GATE_CRASHED): the runner fails closed, never open.
 
-    python agent/run_gates_tool.py [--root PRODUCT] (--stage ID | --all)
+    python agent/run_gates_tool.py [--root PRODUCT] (--stage ID | --all) [--brief]
+
+Prints the results as JSON; with --brief, for the agent's session, a few lines
+instead: the result, the count of findings, and one line per finding — its
+gate, rule, file and line, its message cut at 160 characters (D132 B). Every
+finding is listed; only long messages are cut.
 """
 
 from __future__ import annotations
@@ -36,7 +41,9 @@ from tools.emit_findings_tool import Finding, result  # noqa: E402
 from tools.read_product_config_tool import ConfigError, read_product_config  # noqa: E402
 from tools.validate_contract_tool import validate  # noqa: E402
 
-__all__ = ["GATES_DIR", "RUN_ALONE", "passed", "reached_gates", "run_gates"]
+__all__ = ["GATES_DIR", "RUN_ALONE", "brief", "passed", "reached_gates", "run_gates"]
+
+CUT = 160  # characters of a finding's message in --brief
 
 GATES_DIR = Path(__file__).resolve().parent.parent / "gates"
 
@@ -126,12 +133,35 @@ def _run(root: Path, gate: str) -> dict:
     return doc
 
 
+def brief(findings: Sequence[dict], title: str = "findings") -> list[str]:
+    """One line per finding: gate, rule, file:line, message cut at CUT characters."""
+    lines = [f"{title}: {len(findings)}"]
+    for f in findings:
+        where = f.get("file") or "."
+        if f.get("line"):
+            where += f":{f['line']}"
+        message = " ".join(str(f.get("message", "")).split())
+        if len(message) > CUT:
+            message = message[: CUT - 1] + "…"
+        gate = f"{f['gate']} " if f.get("gate") else ""
+        lines.append(f"- {gate}{f.get('rule', '?')} {where} — {message}")
+    return lines
+
+
+def cut_note(lines: list[str]) -> list[str]:
+    """The lines, with a note when a message was cut."""
+    if any(line.endswith("…") for line in lines):
+        lines.append("(messages cut at 160 characters: run without --brief for all of them)")
+    return lines
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path.cwd())
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--stage", help="run the gates the stage has reached")
     which.add_argument("--all", action="store_true", help="run every implemented gate")
+    parser.add_argument("--brief", action="store_true", help="a few lines, not the JSON")
     args = parser.parse_args(argv)
     if args.all:
         gates = [*always_gates()]
@@ -144,7 +174,14 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         gates = list(reached_gates(args.root, chosen))
     results = run_gates(args.root, gates)
-    print(json.dumps({"result": "pass" if passed(results) else "fail", "gates": results}, indent=2))
+    verdict = "pass" if passed(results) else "fail"
+    if args.brief:
+        failed = [r["gate"] for r in results if r["result"] != "pass"]
+        found = [{**f, "gate": r["gate"]} for r in results for f in r["findings"]]
+        lines = [f"result: {verdict} ({len(results)} gates, {len(failed)} failing)"]
+        print("\n".join(cut_note(lines + brief(found))))
+    else:
+        print(json.dumps({"result": verdict, "gates": results}, indent=2))
     return 0 if passed(results) else 1
 
 

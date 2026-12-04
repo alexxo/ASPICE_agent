@@ -149,3 +149,18 @@ def test_an_unknown_stage_gets_a_message_not_a_traceback(tmp_path, capsys):
     assert main(["--root", str(tmp_path), "--stage", "nine"]) == 2
     err = capsys.readouterr().err
     assert "No stage 'nine'" in err and "1 diagram" in err
+
+
+def test_brief_lines_name_gate_rule_place_and_a_cut_message():
+    """D132 B: --brief gives one line per finding, every finding, long messages cut."""
+    from agent.run_gates_tool import brief, cut_note
+
+    findings = [
+        {"gate": "g", "rule": "R1", "file": "a.py", "line": 7, "message": "short\nmessage"},
+        {"gate": "g", "rule": "R2", "file": "b.py", "line": None, "message": "y" * 200},
+    ]
+    lines = cut_note(brief(findings))
+    assert lines[:2] == ["findings: 2", "- g R1 a.py:7 — short message"]
+    assert lines[2].startswith("- g R2 b.py — yyy") and lines[2].endswith("…")
+    assert len(lines[2].split(" — ", 1)[1]) == 160
+    assert lines[3].startswith("(messages cut at 160 characters")
