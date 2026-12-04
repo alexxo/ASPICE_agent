@@ -306,6 +306,7 @@ def test_an_overrule_reaches_the_approver_bots_memory(product, tmp_path):
 
 from tools.run_approver_bot_session_tool import (  # noqa: E402
     CHOICES,
+    LISTENING,
     SESSION,
     answer_choice,
     choice_id,
@@ -330,6 +331,7 @@ def _running(root, mode):
 
     (root / SESSION).parent.mkdir(parents=True, exist_ok=True)
     (root / SESSION).write_text(yaml.safe_dump({"mode": mode, "pid": os.getpid()}))
+    (root / LISTENING).write_text("now\n")  # its chat looked for work just now
 
 
 def _handed(root, choice, mode, select=2):
@@ -343,7 +345,7 @@ def _handed(root, choice, mode, select=2):
             said.append(answer_choice(config, choice_id(choice), select, "ADR-0004 says so.",
                                       SOURCE, mode=mode, model="claude"))  # fmt: skip
 
-    return hand_choice(root, choice, 60, sleep=answer), said
+    return hand_choice(root, choice, 60, sleep=answer)[0], said
 
 
 @pytest.mark.parametrize(
@@ -366,7 +368,7 @@ def test_a_choice_is_decided_only_when_routine_in_a_deciding_mode(product, mode,
 def test_without_an_approver_bot_running_the_choice_is_not_handed(product):
     with_bot(product)
     assert running_mode(product) is None
-    assert hand_choice(product, CHOICE, 60, sleep=lambda s: pytest.fail("waited")) is None
+    assert hand_choice(product, CHOICE, 60, sleep=lambda s: pytest.fail("waited")) == (None, None)
     _running(product, "person_decides")
     assert running_mode(product) is None
     (product / SESSION).write_text(yaml.safe_dump({"mode": "bot_decides_all", "pid": 2**22 + 7}))
@@ -381,7 +383,11 @@ def test_no_answer_in_time_leaves_the_choice_to_the_person(product):
     def sleep(seconds):
         now[0] += 30
 
-    assert hand_choice(product, CHOICE, 60, sleep=sleep, clock=lambda: now[0]) is None
+    import os
+
+    os.utime(product / LISTENING, (now[0], now[0]))
+    found = hand_choice(product, CHOICE, 60, sleep=sleep, clock=lambda: now[0])
+    assert found == (None, "gave no answer in 60 s")
     config = read_product_config(product)
     with pytest.raises(Refused, match="No choice"):
         answer_choice(config, choice_id(CHOICE), 2, "late", SOURCE,
@@ -445,3 +451,17 @@ def test_the_launcher_says_it_runs_while_it_runs(product, tmp_path):
     _launch(product, _home(tmp_path), ["2"], [Look()])
     assert seen[0] == "bot_proposes_person_decides"
     assert not (product / SESSION).exists()
+
+
+def test_a_chat_that_stopped_looking_is_not_waited_for(product):
+    """D133: the card says at once that the approver_bot is not listening."""
+    import os
+
+    with_bot(product)
+    _running(product, "bot_decides_all")
+    old = 1_000_000
+    os.utime(product / LISTENING, (old, old))
+    found = hand_choice(product, CHOICE, 480, sleep=lambda s: pytest.fail("waited"),
+                        clock=lambda: old + 601)  # fmt: skip
+    assert found == (None, "is not listening: its chat stopped looking for work")
+    assert not (product / CHOICES).exists()

@@ -197,3 +197,26 @@ def test_every_suite_of_the_software_section_gives_its_test_files(tmp_path):
         "e2e/**/test_*.py",
         "bench/**/test_*.py",
     ]
+
+
+def test_a_kept_run_is_read_from_any_folder(tmp_path, monkeypatch):
+    """FB-17: a run kept with --root . is read with --root .. too; a record naming
+    files no folder finds is run again, never a crash."""
+    import json
+
+    from tools.run_stack_commands_tool import RUNS_DIR, kept_run
+
+    root = build_python_product(tmp_path)
+    (root / ".gitignore").write_text((root / ".gitignore").read_text() + "runs.txt\n")
+    monkeypatch.chdir(root)
+    entry = _counting_entry(root)
+    run = run_command(read_product_config("."), "suites", "unit", entry, key="commit-abc")
+    assert all(p.is_absolute() for p in run.result_paths)
+    monkeypatch.chdir(root / "docs")  # another folder of the product
+    kept = kept_run(read_product_config(".."), "commit-abc", "suites", "unit")
+    assert kept is not None and kept.result_paths[0].read_text() == "<testsuites/>"
+    record = root / RUNS_DIR / "commit-abc" / "suites-unit.json"
+    old = json.loads(record.read_text())
+    old["results"] = [".qf/runs/commit-abc/suites-unit/results/r.xml"]  # as before FB-17
+    record.write_text(json.dumps(old))
+    assert kept_run(read_product_config(".."), "commit-abc", "suites", "unit") is None

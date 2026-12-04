@@ -314,9 +314,10 @@ def run_command(
         results = [_keep(p, target / "results") for p in results]
         coverage = [_keep(p, target / "coverage") for p in coverage]
         measured = [_keep(p, target / "measurements") for p in measured]
-    run.results = [str(p) for p in results]
-    run.measurements = [str(p) for p in measured]
-    run.coverage = str(coverage[0]) if coverage else None
+    # absolute, so a tool started from another folder reads them too (FB-17)
+    run.results = [str(Path(p).resolve()) for p in results]
+    run.measurements = [str(Path(p).resolve()) for p in measured]
+    run.coverage = str(Path(coverage[0]).resolve()) if coverage else None
     if record is not None:
         record.write_text(json.dumps(asdict(run), indent=2))
     return run
@@ -347,11 +348,19 @@ def _command(entry: dict, selection: dict | None) -> str:
 
 
 def kept_run(config: ProductConfig, key: str | None, kind: str, name: str) -> CommandRun | None:
-    """The run kept under key, if there is one."""
+    """The run kept under key, if there is one whose kept files are all still there
+    (FB-17: a record written with a relative root names files no other folder finds;
+    it is run again)."""
     if not key:
         return None
     record = config.root / RUNS_DIR / key / f"{kind}-{name}.json"
-    return CommandRun(**json.loads(record.read_text())) if record.is_file() else None
+    if not record.is_file():
+        return None
+    run = CommandRun(**json.loads(record.read_text()))
+    kept = [*run.results, *run.measurements, *([run.coverage] if run.coverage else [])]
+    if any(not Path(p).is_absolute() or not Path(p).is_file() for p in kept):
+        return None
+    return run
 
 
 def _keep(path: Path, folder: Path) -> Path:

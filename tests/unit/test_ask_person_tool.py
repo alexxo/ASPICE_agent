@@ -110,7 +110,7 @@ def test_its_decision_ends_the_question(tmp_path, capsys, monkeypatch):
     from tools import run_approver_bot_session_tool as bot
 
     decided = {**PROPOSES, "mode": "bot_decides_routine", "kind": "answer", "select": 2}
-    monkeypatch.setattr(bot, "hand_choice", lambda root, choice, wait: decided)
+    monkeypatch.setattr(bot, "hand_choice", lambda root, choice, wait: (decided, None))
     path = tmp_path / "choice.yaml"
     path.write_text(yaml.safe_dump({**PASSWORD, "routine": True}))
     code = main(["--file", str(path), "--approver-bot-wait", "60", "--root", str(tmp_path)])
@@ -125,3 +125,18 @@ def test_without_an_approver_bot_the_card_is_printed_at_once(tmp_path, capsys):
     path.write_text(yaml.safe_dump(PASSWORD))
     code = main(["--file", str(path), "--approver-bot-wait", "60", "--root", str(tmp_path)])
     assert code == 0 and capsys.readouterr().out.startswith("Question:")
+
+
+def test_a_silent_approver_bot_is_named_on_the_card(tmp_path, capsys, monkeypatch):
+    """D133: one runs but gave nothing — the person sees why, and answers."""
+    from tools import run_approver_bot_session_tool as bot
+
+    monkeypatch.setattr(
+        bot, "hand_choice", lambda root, choice, wait: (None, "gave no answer in 480 s")
+    )
+    path = tmp_path / "choice.yaml"
+    path.write_text(yaml.safe_dump(PASSWORD))
+    code = main(["--file", str(path), "--approver-bot-wait", "480", "--root", str(tmp_path)])
+    out = capsys.readouterr().out.splitlines()
+    assert code == 0
+    assert out[-2:] == ["┃ APPROVER_BOT gave no answer in 480 s.", "Your answer [Y / 1 / 2]:"]

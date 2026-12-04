@@ -190,9 +190,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Overruled: the approver_bot keeps it for choice {cid}.")
         return 0
     if args.answer is None:
-        answer = None
+        answer, silent = None, None
         if args.approver_bot_wait and not args.markdown:
-            answer = _bot().hand_choice(args.root, choice, args.approver_bot_wait)
+            answer, silent = _bot().hand_choice(args.root, choice, args.approver_bot_wait)
+        if silent:  # one runs, but gave nothing: say so on the card (D133)
+            text = render(choice).rsplit("\n", 1)
+            print(f"{text[0]}\n{_bot().BAR}APPROVER_BOT {silent}.\n{text[1]}")
+            return 0
         print(render(choice, args.markdown, answer=answer))
         if answer and answer["kind"] == "answer":
             print(f"Decided: {answer['select']}")

@@ -52,7 +52,9 @@ anyway: a critical product; a change of the architecture or of the settings
 (checkpoint 4); the release (checkpoint 5); the reviewer agent's request
 because a rating looks too low, it cannot be undone or it cannot be verified;
 a pull request where the person commented `/approver_bot-ask-me`; a review the
-reviewer changed the work in. Hand these to the person at once.
+reviewer changed the work in. Hand these to the person at once, always with
+`--decide --verdict ask_person` (step 3): its comment tells them on GitHub and
+marks the head handled, so `--next` serves it again only once the head changes.
 
 ## 2. Start
 
@@ -72,7 +74,13 @@ Run:
 `python <framework>/tools/run_approver_bot_session_tool.py --next --wait 540`
 
 It prints what waits for you as JSON, after waiting up to nine minutes for
-something; nothing: run it again. Take each item in turn.
+something; nothing: run it again. Take each item in turn, then run it again.
+
+**Never stop this loop** (D133). Never pause it, never end your turn to wait
+for the person: they answer on GitHub or in the orchestrator's window, not
+here. Each `--next` tells the orchestrator you are listening; a loop that
+stops leaves its choices unanswered. When the person writes to you in this
+chat, answer them, then run `--next` again.
 
 ### A decision (`kind: decision`)
 
@@ -92,12 +100,12 @@ something; nothing: run it again. Take each item in turn.
    The tool posts a comment instead of an approval wherever you may not stand
    in for the person, and says so: then tell the person it is theirs, with the
    link.
-5. Tell the person in the chat: the pull request, your verdict, the reason
-   and the records. On `ask_person`, ask them the question with the options
-   and your proposal; when they answer in the chat, post their answer the
-   same way with `--verdict approve` or `request_changes` and a source
-   `chat=answered by the person` (D107 A) — only for routine questions; a red
-   line stays theirs on GitHub.
+5. Tell the person in the chat, in one or two lines: the pull request, your
+   verdict, the reason and the records — and go on with the loop. On
+   `ask_person`, your comment on GitHub asks them; if they answer you here,
+   post their answer the same way with `--verdict approve` or
+   `request_changes` and a source `chat=answered by the person` (D107 A) —
+   only for routine questions; a red line stays theirs on GitHub.
 
 ### A choice of the orchestrator (`kind: choice`)
 

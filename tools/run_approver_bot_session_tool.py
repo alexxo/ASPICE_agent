@@ -104,6 +104,7 @@ __all__ = [
     "choose_mode",
     "decide",
     "hand_choice",
+    "listening",
     "model_of",
     "overrule_choice",
     "running_mode",
@@ -123,6 +124,8 @@ STOPPED = Path(".qf") / "reviews" / "stopped"  # the watcher's stopped reviews
 RETRY = Path(".qf") / "reviews" / "retry"  # retries the approver_bot asks the watcher for
 SESSION = STATE / "session.yaml"  # while the launcher runs: its mode and process (N30)
 CHOICES = STATE / "choices"  # the orchestrator's choices handed over, and the answers (N29)
+LISTENING = STATE / "listening"  # touched by every --next: the chat is looking for work (D133)
+STALE = 600  # seconds after its last look that the chat counts as not listening
 BAR = "┃ "  # the approver_bot's lines on a card in the terminal
 RESTART_AFTER = 10  # decisions per chat
 POLL = 1
@@ -320,6 +323,21 @@ def running_mode(root: Path) -> str | None:
     return mode if mode in MODES and mode != "person_decides" else None
 
 
+def listening(root: Path, now: float | None = None) -> bool:
+    """Whether the approver_bot's chat looked for work within the last STALE seconds."""
+    try:
+        seen = (Path(root) / LISTENING).stat().st_mtime
+    except OSError:
+        return False
+    return (time.time() if now is None else now) - seen <= STALE
+
+
+def _heartbeat(root: Path) -> None:
+    path = Path(root) / LISTENING
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{int(time.time())}\n", encoding="utf-8")
+
+
 def choice_id(choice: dict) -> str:
     """A choice's ID: the same choice asked again is the same ID."""
     text = json.dumps(choice, sort_keys=True, ensure_ascii=False)
@@ -339,11 +357,15 @@ def read_answer(root: Path, cid: str) -> dict | None:
 
 def hand_choice(
     root: Path, choice: dict, wait: int, sleep=time.sleep, clock=time.time
-) -> dict | None:
+) -> tuple[dict | None, str | None]:
     """Hand a choice to the running approver_bot and wait up to `wait` seconds for its
-    answer (approver_bot_answer.v1); None when none runs or it did not answer."""
+    answer (approver_bot_answer.v1). Returns (answer, None), or (None, why it gave
+    none) when one runs but does not answer — not listening, or not in time — and
+    (None, None) when none runs (D133)."""
     if running_mode(root) is None:
-        return None
+        return None, None
+    if not listening(root, clock()):
+        return None, "is not listening: its chat stopped looking for work"
     cid = choice_id(choice)
     folder = Path(root) / CHOICES
     folder.mkdir(parents=True, exist_ok=True)
@@ -354,8 +376,12 @@ def hand_choice(
     end = clock() + wait
     while True:
         answer = read_answer(root, cid)
-        if answer is not None or clock() >= end or running_mode(root) is None:
-            return answer
+        if answer is not None:
+            return answer, None
+        if running_mode(root) is None:
+            return None, "stopped while you waited"
+        if clock() >= end:
+            return None, f"gave no answer in {wait} s"
         sleep(POLL)
 
 
@@ -715,6 +741,7 @@ def main(argv: list[str] | None = None) -> int:
             _mode()
             end = time.monotonic() + args.wait
             while True:
+                _heartbeat(config.root)
                 items = next_items(config, host, repo)
                 if items or time.monotonic() >= end:
                     print(json.dumps({"waiting": items}, indent=2))

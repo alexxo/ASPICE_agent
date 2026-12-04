@@ -4491,6 +4491,17 @@ label together.
   person would still answer every routine card; terminal choices left the
   person's — the person asked for the approver_bot to take them.
 
+  **It keeps listening** (FB-19, D133 B). Its chat paused the loop on a red
+  line it could not decide, which it had told the person only in the chat, so
+  the same head came back on every look; a choice handed over then waited
+  eight minutes for nothing, silently (S 6, O 6, D 7: RPN 252). *Chosen:* a
+  red line always goes out as *ask_person* on GitHub, which marks the head
+  handled; the loop never stops; each look for work leaves a heartbeat
+  (*.qf/approver_bot/listening*), and a card does not wait for a chat silent
+  for over ten minutes, and says so with the bar. *Not taken:* a second record
+  of handed-over heads — the *ask_person* comment already is one; the
+  launcher restarting a silent chat — it would hide why it stopped.
+
 - **The coder runs what its line allows** (FB-82 of wp_publisher). The
   coder's line allowed the stack's commands by their start, and nothing told
   the coder so: it ran commands with pipes and `&&`, an interpreter's path,
