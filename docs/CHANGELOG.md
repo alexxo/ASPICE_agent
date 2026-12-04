@@ -44,7 +44,6 @@ The approver_bot answers the orchestrator's choices in the terminal, a change re
 | Edit | Where | Required |
 |---|---|---|
 | Move the framework pin to this release | the product | required |
-| To let the approver_bot take the orchestrator's choices, start it as before (`start_work_sessions.sh` opens its window); nothing else to change | — | optional |
 
 ### Added
 
