@@ -283,7 +283,10 @@ once per head: find its link (`html_url`) with
 link. Tell the person why they are asked (the comment's first lines): they
 tick one box per question, then approve, or request changes with the reason;
 with nothing to tick, they only approve.
-Never tick a box yourself. After a merge, wait for the main branch's CI run. If
+Never tick a box yourself. After a merge, wait for the main branch's CI run,
+and tell the person its test-time lines, as they are, every time — so the
+tests cannot grow slow unnoticed (D137 A):
+`gh run view <id> --log | grep -o "test time: .*"`. If
 it is red with MERGED_WITHOUT_PULL_REQUEST, GATES_NOT_PASSED or a review
 missing, tell the person at once: the change reached the main branch without
 the delivery desk, and the next release waits until it is accepted. Record it

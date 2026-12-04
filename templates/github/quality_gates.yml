@@ -142,6 +142,14 @@ jobs:
           key: qf-red-runs-${{ github.sha }}
           restore-keys: qf-red-runs-
 
+      # The recent green runs' suite times on main, for the test-time line (D137 A).
+      - name: Restore the test-time history
+        uses: actions/cache/restore@v4
+        with:
+          path: .qf/test_times.json
+          key: qf-test-times-${{ github.run_id }}
+          restore-keys: qf-test-times-
+
       - name: "Crossing sign: wait, the gates are running"
         if: github.event.pull_request
         env:
@@ -160,12 +168,32 @@ jobs:
         run: python .framework/tools/post_checkpoint_review_tool.py --root . --pull-request "${{ github.event.pull_request.number }}"
 
       - name: Quality gates
+        id: gates
         env:
           QF_HOST_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           mkdir -p .qf
           python .framework/agent/resolve_stage_tool.py --root . --check | tee .qf/stage.json
+
+      # One line per suite: its time, its budget, the median of the recent green
+      # runs on main and its slowest tests, on this run's summary page; the agent
+      # tells the person (D137-D140). Recorded on the main branch's green runs.
+      - name: Test time
+        if: always()
+        env:
+          QF_HOST_TOKEN: ${{ github.token }}
+        run: |
+          keep=""
+          if [ "${{ github.event_name }}" = push ] && [ "${{ steps.gates.outcome }}" = success ]; then keep=--record; fi
+          python .framework/tools/report_test_time_tool.py --root . $keep || true
+
+      - name: Keep the test-time history
+        if: always() && github.event_name == 'push' && steps.gates.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .qf/test_times.json
+          key: qf-test-times-${{ github.run_id }}
 
       - name: Keep the runs for this commit
         if: always() && steps.kept-runs.outputs.cache-hit != 'true'

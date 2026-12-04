@@ -3361,8 +3361,12 @@ the product's own commands.
     each level tests only what a lower one cannot show — unit tests the logic
     and the rules, integration tests each interaction once, software-level
     tests each acceptance case once, from the outside. The verification
-    report shows every suite's time and its slowest tests. The risk analysis
-    is Appendix A.5, *Fast by design*.
+    report shows every suite's time and its slowest tests. Every CI run also
+    prints one line per suite — its time, its budget, the median of the
+    recent green runs on the main branch and the change against it, its three
+    slowest tests (*tools/report_test_time_tool.py*) — and the agent tells the
+    person that line after every main-branch run, so the tests cannot grow
+    slow unnoticed. The risk analysis is Appendix A.5, *Fast by design*.
 
 #### Integration verification stage — stage 7
 

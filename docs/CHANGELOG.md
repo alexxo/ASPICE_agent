@@ -35,6 +35,21 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.12.0] - 2026-12-04
+
+Every CI run tells how long the tests took, so they cannot grow slow unnoticed.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+| Add the steps *Restore the test-time history*, *Test time* and *Keep the test-time history* to `.github/workflows/quality_gates.yml` as `templates/github/quality_gates.yml` has them, and `id: gates` on *Quality gates* | the product's CI file, in the pin's pull request | required (verify_required_checks_gate: the CI file keeps the template's framework steps) |
+
+### Added
+
+- **The test time, every run** (`tools/report_test_time_tool.py`, D137–D140). One line per suite on the run's summary page — its time, its budget, the median of the recent green runs on the main branch with the change against it, and its three slowest tests — e.g. `test time: unit 45 s of 120 s (median 40 s of 10 runs, +12 %); slowest: test_login 1.2 s, …`. The history is kept by CI between runs (actions/cache, the main branch's green full runs); a run of selected tests is shown, never recorded. The orchestrator tells the person the lines after every main-branch CI run (`agent/run_aspice_agent.md`). The framework's own CI does the same for its suite. The budgets are unchanged: the 420 s limit of the framework's suite and `check_time_budget_gate` stay until their replacement is decided. Origin: internal (Alex).
+
 ## [5.11.0] - 2026-12-04
 
 The approver_bot's rights follow the product's criticality: on a standard product it also decides the red lines from stage 4 on.
