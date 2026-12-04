@@ -364,6 +364,25 @@ def window_panel(pid: int, title: str, place: tuple, window: str) -> dict:
     )
 
 
+# What one token of each type costs, in input tokens, at list price (Opus and
+# Sonnet 5.5; Haiku reads its cache at 0.1, a difference too small to show here).
+TOKEN_WEIGHTS = {"input": 1, "output": 5, "cacheCreation": 1.25, "cacheRead": 0.05}
+
+
+def type_costs(span: Span, by_model: str) -> str:
+    """Each token type's estimated cost: each model's measured cost, split over its
+    tokens in proportion to their list price."""
+    weights = " or ".join(
+        f'label_replace(vector({w}), "type", "{t}", "", "")' for t, w in TOKEN_WEIGHTS.items()
+    )
+    priced = f"({span.cost(TOKENS, 'type, model')} * on(type) group_left() ({weights}))"
+    per_model = f"sum by (model) {priced}"
+    return (
+        f"sum by (type) ({priced} / on(model) group_left() {per_model}"
+        f" * on(model) group_left() ({by_model}))"
+    )
+
+
 def section(span: Span, pid: int, y: int) -> tuple[list, int]:
     """The same bars over the span: the section's panels, and where the next starts.
 
@@ -414,15 +433,54 @@ def section(span: Span, pid: int, y: int) -> tuple[list, int]:
         ),
         panel(
             pid + 2,
-            "bargauge",
+            "table",
             "Tokens by type",
             (16, y, 8, 6),
-            [target(span.cost(TOKENS, "type"), "{{type}}", instant=True)],
+            [
+                target(span.cost(TOKENS, "type"), ref="A", instant=True, table=True),
+                target(type_costs(span, costs("model")), ref="B", instant=True, table=True),
+            ],
             unit="short",
             decimals=1,
-            description="cacheRead is cheap context reuse; input and output cost most per token.",
-            overrides=by_series(TOKEN_COLOURS),
-            options=BARS,
+            description="Each token type's count, and its estimated share of the "
+            f"{cost['description']}: each model's measured cost split by the list-price "
+            "ratios of its tokens (input 1, output 5, cache write 1.25, cache read 0.05 on "
+            "Opus and Sonnet). The total per model is measured; the split is an estimate.",
+            transformations=[
+                {"id": "merge", "options": {}},
+                {
+                    "id": "organize",
+                    "options": {
+                        "excludeByName": {"Time": True},
+                        "renameByName": {"Value #A": "tokens", "Value #B": "est. cost"},
+                    },
+                },
+                {"id": "sortBy", "options": {"sort": [{"field": "tokens", "desc": True}]}},
+            ],
+            overrides=[
+                {
+                    "matcher": {"id": "byName", "options": "tokens"},
+                    "properties": [
+                        {"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "basic"}},
+                        {"id": "min", "value": 0},
+                        {"id": "color", "value": {"mode": "fixed", "fixedColor": "#C9D1D9"}},
+                    ],
+                },
+                {
+                    "matcher": {"id": "byName", "options": "est. cost"},
+                    "properties": [
+                        {"id": "unit", "value": cost["unit"]},
+                        {"id": "decimals", "value": cost["decimals"]},
+                    ],
+                },
+                {
+                    **by_value("type", TOKEN_COLOURS),
+                    "properties": [
+                        *by_value("type", TOKEN_COLOURS)["properties"],
+                        {"id": "custom.cellOptions", "value": {"type": "color-text"}},
+                    ],
+                },
+            ],
         ),
     ]
     y += 6

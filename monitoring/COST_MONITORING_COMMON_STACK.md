@@ -55,7 +55,7 @@ project, *Cost of a stage* (its own heading below):
 |---|---|
 | Cost by session | Dollars of each kind of session: your own, the orchestrator, and each kind the framework starts |
 | Cost by model | Dollars of each model |
-| Tokens by type | input, output, cacheRead, cacheCreation |
+| Tokens by type | input, output, cacheRead, cacheCreation: each one's count as a bar, and its estimated cost (each model's measured cost split by list-price ratios) |
 
 A **session** is shown by its kind: the sessions the framework starts by
 theirs (`qf_kind`: clarify, tester, coder, reviewer, describe_tests,

@@ -35,6 +35,20 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.10.0] - 2026-12-04
+
+The cost dashboard shows what each token type costs next to its count.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release; Grafana reloads the dashboard from the mounted `monitoring/` folder (or import `monitoring/claude-costs.json` again) | the product | optional |
+
+### Changed
+
+- **Tokens by type shows each type's cost** (`monitoring/make_dashboard.py`, `monitoring/claude-costs.json`). The panel is a table: per token type a bar with its count, and its estimated cost — each model's measured cost split over its tokens by their list-price ratios (input 1, output 5, cache write 1.25, cache read 0.05 on Opus and Sonnet 5.5), so the types add up to the measured total; in the 5-hour window, as a share of the window. Origin: internal (Alex, D131).
+
 ## [5.9.1] - 2026-12-04
 
 The approver_bot keeps listening and a silent one is named on the card; a kept run is read from any folder.

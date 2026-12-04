@@ -400,9 +400,9 @@
     },
     {
       "id": 4,
-      "type": "bargauge",
+      "type": "table",
       "title": "Tokens by type",
-      "description": "cacheRead is cheap context reuse; input and output cost most per token.",
+      "description": "Each token type's count, and its estimated share of the list-price cost: each model's measured cost split by the list-price ratios of its tokens (input 1, output 5, cache write 1.25, cache read 0.05 on Opus and Sonnet). The total per model is measured; the split is an estimate.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -420,56 +420,48 @@
             "uid": "prometheus"
           },
           "expr": "sum by (type) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset 15m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) * 0)))",
-          "legendFormat": "{{type}}",
+          "legendFormat": "",
           "refId": "A",
           "instant": true,
           "range": false,
-          "format": "time_series"
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (type) ((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset 15m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) * 0))) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) / on(model) group_left() sum by (model) (sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset 15m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) * 0))) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) * on(model) group_left() (sum by (model) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset 15m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m]) * 0)))))",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 1,
-          "min": 0
+          "decimals": 1
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "input"
+              "options": "tokens"
             },
             "properties": [
               {
-                "id": "color",
+                "id": "custom.cellOptions",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9FE2BF"
+                  "type": "gauge",
+                  "mode": "basic"
                 }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "output"
-            },
-            "properties": [
+              },
               {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#FF6F91"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "cacheRead"
-            },
-            "properties": [
+                "id": "min",
+                "value": 0
+              },
               {
                 "id": "color",
                 "value": {
@@ -482,31 +474,98 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "cacheCreation"
+              "options": "est. cost"
             },
             "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "type"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "input": {
+                        "color": "#9FE2BF",
+                        "index": 0
+                      },
+                      "output": {
+                        "color": "#FF6F91",
+                        "index": 1
+                      },
+                      "cacheRead": {
+                        "color": "#C9D1D9",
+                        "index": 2
+                      },
+                      "cacheCreation": {
+                        "color": "#B5651D",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#B5651D"
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
                 }
               }
             ]
           }
         ]
       },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "tokens",
+              "Value #B": "est. cost"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "tokens",
+                "desc": true
+              }
+            ]
+          }
         }
-      },
+      ],
       "timeFrom": "15m"
     },
     {
@@ -1022,9 +1081,9 @@
     },
     {
       "id": 10,
-      "type": "bargauge",
+      "type": "table",
       "title": "Tokens by type",
-      "description": "cacheRead is cheap context reuse; input and output cost most per token.",
+      "description": "Each token type's count, and its estimated share of the share of the 5-hour window: each model's measured cost split by the list-price ratios of its tokens (input 1, output 5, cache write 1.25, cache read 0.05 on Opus and Sonnet). The total per model is measured; the split is an estimate.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1042,56 +1101,48 @@
             "uid": "prometheus"
           },
           "expr": "sum_over_time((sum by (type) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m])",
-          "legendFormat": "{{type}}",
+          "legendFormat": "",
           "refId": "A",
           "instant": true,
           "range": false,
-          "format": "time_series"
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (type) ((sum_over_time((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) / on(model) group_left() sum by (model) (sum_over_time((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) * on(model) group_left() (sum_over_time((sum by (model) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / on() group_left() (sum_over_time((sum((max_over_time(claude_code_cost_usage_USD_total[1m]) - (last_over_time(claude_code_cost_usage_USD_total[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / (((max(last_over_time(qf_plan_used_percent{window=\"five_hour\"}[7d])) and on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) > time())) or on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) <= time()) * 0) > 0))))",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 1,
-          "min": 0
+          "decimals": 1
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "input"
+              "options": "tokens"
             },
             "properties": [
               {
-                "id": "color",
+                "id": "custom.cellOptions",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9FE2BF"
+                  "type": "gauge",
+                  "mode": "basic"
                 }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "output"
-            },
-            "properties": [
+              },
               {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#FF6F91"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "cacheRead"
-            },
-            "properties": [
+                "id": "min",
+                "value": 0
+              },
               {
                 "id": "color",
                 "value": {
@@ -1104,31 +1155,98 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "cacheCreation"
+              "options": "est. cost"
             },
             "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "type"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "input": {
+                        "color": "#9FE2BF",
+                        "index": 0
+                      },
+                      "output": {
+                        "color": "#FF6F91",
+                        "index": 1
+                      },
+                      "cacheRead": {
+                        "color": "#C9D1D9",
+                        "index": 2
+                      },
+                      "cacheCreation": {
+                        "color": "#B5651D",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#B5651D"
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
                 }
               }
             ]
           }
         ]
       },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "tokens",
+              "Value #B": "est. cost"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "tokens",
+                "desc": true
+              }
+            ]
+          }
         }
-      },
+      ],
       "timeFrom": "5h"
     },
     {
@@ -1446,9 +1564,9 @@
     },
     {
       "id": 14,
-      "type": "bargauge",
+      "type": "table",
       "title": "Tokens by type",
-      "description": "cacheRead is cheap context reuse; input and output cost most per token.",
+      "description": "Each token type's count, and its estimated share of the list-price cost: each model's measured cost split by the list-price ratios of its tokens (input 1, output 5, cache write 1.25, cache read 0.05 on Opus and Sonnet). The total per model is measured; the split is an estimate.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1466,56 +1584,48 @@
             "uid": "prometheus"
           },
           "expr": "sum by (type) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset $__range) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) * 0)))",
-          "legendFormat": "{{type}}",
+          "legendFormat": "",
           "refId": "A",
           "instant": true,
           "range": false,
-          "format": "time_series"
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (type) ((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset $__range) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) * 0))) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) / on(model) group_left() sum by (model) (sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset $__range) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) * 0))) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) * on(model) group_left() (sum by (model) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[2d] offset $__range) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[$__range]) * 0)))))",
+          "legendFormat": "",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 1,
-          "min": 0
+          "decimals": 1
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "input"
+              "options": "tokens"
             },
             "properties": [
               {
-                "id": "color",
+                "id": "custom.cellOptions",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9FE2BF"
+                  "type": "gauge",
+                  "mode": "basic"
                 }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "output"
-            },
-            "properties": [
+              },
               {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#FF6F91"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "cacheRead"
-            },
-            "properties": [
+                "id": "min",
+                "value": 0
+              },
               {
                 "id": "color",
                 "value": {
@@ -1528,31 +1638,98 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "cacheCreation"
+              "options": "est. cost"
             },
             "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "type"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "input": {
+                        "color": "#9FE2BF",
+                        "index": 0
+                      },
+                      "output": {
+                        "color": "#FF6F91",
+                        "index": 1
+                      },
+                      "cacheRead": {
+                        "color": "#C9D1D9",
+                        "index": 2
+                      },
+                      "cacheCreation": {
+                        "color": "#B5651D",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#B5651D"
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
                 }
               }
             ]
           }
         ]
       },
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+      "options": {},
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "tokens",
+              "Value #B": "est. cost"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "tokens",
+                "desc": true
+              }
+            ]
+          }
         }
-      },
+      ],
       "timeFrom": "now/d"
     },
     {
