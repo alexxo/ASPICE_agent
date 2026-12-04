@@ -35,6 +35,16 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.9.1] - 2026-12-04
+
+The approver_bot keeps listening and a silent one is named on the card; a kept run is read from any folder.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+
 ### Fixed
 
 - **The approver_bot stopped listening, and the orchestrator's card could not tell** (`tools/run_approver_bot_session_tool.py`, `agent/ask_person_tool.py`, `agent/run_approver_bot_agent.md`). The runbook said to hand a red line to the person at once but not how, so the approver_bot told them only in its chat, posted nothing, and `--next` served the same head seven times; its chat then paused the loop and ended its turn, and a choice handed over afterwards waited the full 480 s and printed with no word. A red line now always goes out as `--decide --verdict ask_person`, whose comment marks the head handled; the runbook says never to stop the loop; each `--next` writes `.qf/approver_bot/listening`, and a card skips the wait when that is older than 10 minutes. The card names a silent approver_bot: *┃ APPROVER_BOT is not listening*, *gave no answer in 480 s*, or *stopped while you waited*. Appendix A.1 *The approver_bot*. Origin: FB-19 (Create_00_Input_excel), issue #36 (D133 B).
