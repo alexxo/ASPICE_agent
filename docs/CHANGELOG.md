@@ -35,6 +35,20 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.10.2] - 2026-12-04
+
+The estimated cost per token type no longer shows NaN.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| None: Grafana reloads the dashboard from the mounted `monitoring/` folder | — | — |
+
+### Fixed
+
+- **Tokens by type showed NaN as its cost** (`monitoring/make_dashboard.py`). A model that used no tokens in the span (Haiku, in the last 15 minutes) split its cost over zero tokens, 0/0, and one NaN made every type's sum NaN. Such a model is now left out. Origin: internal (Alex).
+
 ## [5.10.1] - 2026-12-04
 
 The 5-hour window section shows its costs in dollars, like the other sections.

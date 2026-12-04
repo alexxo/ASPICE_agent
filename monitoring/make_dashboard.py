@@ -368,7 +368,7 @@ def type_costs(span: Span) -> str:
         f'label_replace(vector({w}), "type", "{t}", "", "")' for t, w in TOKEN_WEIGHTS.items()
     )
     priced = f"({span.cost(TOKENS, 'type, model')} * on(type) group_left() ({weights}))"
-    per_model = f"sum by (model) {priced}"
+    per_model = f"(sum by (model) {priced} > 0)"  # a model with no tokens: 0/0, left out
     return (
         f"sum by (type) ({priced} / on(model) group_left() {per_model}"
         f" * on(model) group_left() ({span.cost(COST, 'model')}))"
