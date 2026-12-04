@@ -35,6 +35,20 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.10.1] - 2026-12-04
+
+The 5-hour window section shows its costs in dollars, like the other sections.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| None: Grafana reloads the dashboard from the mounted `monitoring/` folder (or import `monitoring/claude-costs.json` again) | — | — |
+
+### Changed
+
+- **The 5-hour window's costs are in dollars** (`monitoring/make_dashboard.py`). *Cost by session*, *Cost by model* and *Tokens by type* showed a share of the window there, estimated from the dollars per 1 % used, and dollars everywhere else; they now show list-price dollars since the window started, and *5-hour window used* keeps the share. Origin: internal (Alex).
+
 ## [5.10.0] - 2026-12-04
 
 The cost dashboard shows what each token type costs next to its count.

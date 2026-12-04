@@ -783,7 +783,7 @@
       "id": 8,
       "type": "bargauge",
       "title": "Cost by session",
-      "description": "Each kind of session's share of the 5-hour window over the span: your own, the orchestrator, and those the framework starts; each has its colour in every chart, Cost by kind's included.",
+      "description": "Each kind of session's list-price cost over the span: your own, the orchestrator, and those the framework starts; each has its colour in every chart, Cost by kind's included.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -800,7 +800,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "label_replace(sum_over_time((sum by (qf_scope, qf_kind) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / on() group_left() (sum_over_time((sum((max_over_time(claude_code_cost_usage_USD_total[1m]) - (last_over_time(claude_code_cost_usage_USD_total[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / (((max(last_over_time(qf_plan_used_percent{window=\"five_hour\"}[7d])) and on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) > time())) or on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) <= time()) * 0) > 0)), \"qf_kind\", \"orchestrator\", \"qf_kind\", \"\")",
+          "expr": "label_replace(sum_over_time((sum by (qf_scope, qf_kind) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]), \"qf_kind\", \"orchestrator\", \"qf_kind\", \"\")",
           "legendFormat": "{{qf_scope}} · {{qf_kind}}",
           "refId": "A",
           "instant": true,
@@ -810,8 +810,8 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "decimals": 0,
+          "unit": "currencyUSD",
+          "decimals": 2,
           "min": 0,
           "color": {
             "mode": "palette-classic"
@@ -987,7 +987,7 @@
       "id": 9,
       "type": "bargauge",
       "title": "Cost by model",
-      "description": "Each model's share of the 5-hour window over the span; a model family keeps its colour (opus, sonnet, haiku).",
+      "description": "Each model's list-price cost over the span; a model family keeps its colour (opus, sonnet, haiku).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1004,7 +1004,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum_over_time((sum by (model) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / on() group_left() (sum_over_time((sum((max_over_time(claude_code_cost_usage_USD_total[1m]) - (last_over_time(claude_code_cost_usage_USD_total[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / (((max(last_over_time(qf_plan_used_percent{window=\"five_hour\"}[7d])) and on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) > time())) or on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) <= time()) * 0) > 0))",
+          "expr": "sum_over_time((sum by (model) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m])",
           "legendFormat": "{{model}}",
           "refId": "A",
           "instant": true,
@@ -1014,8 +1014,8 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "decimals": 0,
+          "unit": "currencyUSD",
+          "decimals": 2,
           "min": 0
         },
         "overrides": [
@@ -1083,7 +1083,7 @@
       "id": 10,
       "type": "table",
       "title": "Tokens by type",
-      "description": "Each token type's count, and its estimated share of the share of the 5-hour window: each model's measured cost split by the list-price ratios of its tokens (input 1, output 5, cache write 1.25, cache read 0.05 on Opus and Sonnet). The total per model is measured; the split is an estimate.",
+      "description": "Each token type's count, and its estimated share of the list-price cost: each model's measured cost split by the list-price ratios of its tokens (input 1, output 5, cache write 1.25, cache read 0.05 on Opus and Sonnet). The total per model is measured; the split is an estimate.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1112,7 +1112,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (type) ((sum_over_time((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) / on(model) group_left() sum by (model) (sum_over_time((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) * on(model) group_left() (sum_over_time((sum by (model) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / on() group_left() (sum_over_time((sum((max_over_time(claude_code_cost_usage_USD_total[1m]) - (last_over_time(claude_code_cost_usage_USD_total[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) / (((max(last_over_time(qf_plan_used_percent{window=\"five_hour\"}[7d])) and on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) > time())) or on() (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d])) <= time()) * 0) > 0))))",
+          "expr": "sum by (type) ((sum_over_time((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) / on(model) group_left() sum by (model) (sum_over_time((sum by (type, model) ((max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_token_usage_tokens_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m]) * on(type) group_left() (label_replace(vector(1), \"type\", \"input\", \"\", \"\") or label_replace(vector(5), \"type\", \"output\", \"\", \"\") or label_replace(vector(1.25), \"type\", \"cacheCreation\", \"\", \"\") or label_replace(vector(0.05), \"type\", \"cacheRead\", \"\", \"\"))) * on(model) group_left() (sum_over_time((sum by (model) ((max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) - (last_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[15m] offset 1m) or max_over_time(claude_code_cost_usage_USD_total{qf_scope=~\"$qf_scope\", qf_product=~\"$qf_product\"}[1m]) * 0))) and on() (time() >= (max(last_over_time(qf_plan_resets_at{window=\"five_hour\"}[7d] @ end())) - 18000)))[5h:1m])))",
           "legendFormat": "",
           "refId": "B",
           "instant": true,
@@ -1160,11 +1160,11 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "percent"
+                "value": "currencyUSD"
               },
               {
                 "id": "decimals",
-                "value": 0
+                "value": 2
               }
             ]
           },

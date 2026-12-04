@@ -77,12 +77,6 @@ def total(expr: str, by: str = "") -> str:
     return f"sum by ({by}) ({expr})" if by else f"sum({expr})"
 
 
-# What 1 % of the 5-hour window costs at list price: the dollars of every
-# session since it started, divided by the % of it used. An estimate, since the
-# allowance is not set in dollars; it moves a lot while the window is nearly empty.
-PER_PERCENT = f"({in_window()} / ({used('five_hour')} > 0))"
-
-
 def spent_from(metric: str, window: str) -> str:
     """What the sessions spent in the window that starts at the point's time.
 
@@ -297,13 +291,12 @@ def bars_of(field: str) -> dict:
 class Span:
     """One section: its time span, and what its charts sum over it."""
 
-    def __init__(self, title, since, cost, own=None, over_time=None, share=False):
+    def __init__(self, title, since, cost, own=None, over_time=None):
         self.title = title
         self.since = since  # the panels' own time range, whatever the picker says
         self.cost = cost  # (metric, by) -> what the sessions in the filter spent in the span
         self.own = own  # (pid, y) -> the panels only this section has
         self.over_time = over_time  # what each hourly bar of Cost over time by session holds
-        self.share = share  # costs as % of the 5-hour window, not dollars
 
 
 def window_extras(pid: int, y: int) -> list:
@@ -320,7 +313,6 @@ SPANS = (
         "5h",
         lambda metric, by: in_window(metric, FILTER, by),
         own=window_extras,
-        share=True,
     ),
     Span(
         "Today",
@@ -369,7 +361,7 @@ def window_panel(pid: int, title: str, place: tuple, window: str) -> dict:
 TOKEN_WEIGHTS = {"input": 1, "output": 5, "cacheCreation": 1.25, "cacheRead": 0.05}
 
 
-def type_costs(span: Span, by_model: str) -> str:
+def type_costs(span: Span) -> str:
     """Each token type's estimated cost: each model's measured cost, split over its
     tokens in proportion to their list price."""
     weights = " or ".join(
@@ -379,7 +371,7 @@ def type_costs(span: Span, by_model: str) -> str:
     per_model = f"sum by (model) {priced}"
     return (
         f"sum by (type) ({priced} / on(model) group_left() {per_model}"
-        f" * on(model) group_left() ({by_model}))"
+        f" * on(model) group_left() ({span.cost(COST, 'model')}))"
     )
 
 
@@ -394,12 +386,6 @@ def section(span: Span, pid: int, y: int) -> tuple[list, int]:
     own = span.own(pid, y) if span.own else []
     pid, y = pid + len(own), y + (4 if own else 0)
     cost = {"unit": "currencyUSD", "decimals": 2, "description": "list-price cost"}
-    if span.share:
-        cost = {"unit": "percent", "decimals": 0, "description": "share of the 5-hour window"}
-
-    def costs(by: str) -> str:
-        expr = span.cost(COST, by)
-        return f"{expr} / on() group_left() {PER_PERCENT}" if span.share else expr
 
     panels = [
         *own,
@@ -408,7 +394,7 @@ def section(span: Span, pid: int, y: int) -> tuple[list, int]:
             "bargauge",
             "Cost by session",
             (0, y, 8, 6),
-            [target(by_session(costs(SESSIONS)), SESSION_LEGEND, instant=True)],
+            [target(by_session(span.cost(COST, SESSIONS)), SESSION_LEGEND, instant=True)],
             unit=cost["unit"],
             decimals=cost["decimals"],
             description=f"Each kind of session's {cost['description']} over the span: your "
@@ -423,7 +409,7 @@ def section(span: Span, pid: int, y: int) -> tuple[list, int]:
             "bargauge",
             "Cost by model",
             (8, y, 8, 6),
-            [target(costs("model"), "{{model}}", instant=True)],
+            [target(span.cost(COST, "model"), "{{model}}", instant=True)],
             unit=cost["unit"],
             decimals=cost["decimals"],
             description=f"Each model's {cost['description']} over the span; a model "
@@ -438,7 +424,7 @@ def section(span: Span, pid: int, y: int) -> tuple[list, int]:
             (16, y, 8, 6),
             [
                 target(span.cost(TOKENS, "type"), ref="A", instant=True, table=True),
-                target(type_costs(span, costs("model")), ref="B", instant=True, table=True),
+                target(type_costs(span), ref="B", instant=True, table=True),
             ],
             unit="short",
             decimals=1,

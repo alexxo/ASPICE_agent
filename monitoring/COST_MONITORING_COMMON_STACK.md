@@ -286,13 +286,10 @@ watcher's too. It is sent while
 a tab works, at most every 10 seconds; between two sends the panels keep the
 last value, and show 0 % once the window has reset.
 
-In the 5-hour window section, *Cost by session* and *Cost by model* show each
-one's share of the window, not dollars: its list-price dollars since the window
-started, divided by what 1 % of the window costs (the dollars of every session
-since it started, divided by the % used). The bars of every session add up to
-*5-hour window used*. It is an estimate, since the allowance is not set in
-dollars, and moves a lot while the window is nearly empty. Without the status
-line the section stays empty: it needs to know when the window started.
+In the 5-hour window section, *Cost by session*, *Cost by model* and *Tokens by
+type* show list-price dollars since the window started, as the other sections
+do; *5-hour window used* shows how much of the window that is. Without the
+status line the section stays empty: it needs to know when the window started.
 
 ## Every day
 
