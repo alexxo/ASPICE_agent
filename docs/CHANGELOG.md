@@ -35,6 +35,16 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-12-04
+
+The orchestrator starts a fresh session after every task and keeps its conversation small, to cut the tokens it reads again on every step.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+
 ### Changed
 
 - **The orchestrator starts fresh after every task, and keeps its conversation small** (`tools/run_orchestrator_session_tool.py`, `agent/resolve_stage_tool.py`, `agent/run_gates_tool.py`, `agent/count_retries_tool.py`, `agent/run_aspice_agent.md`). Every step of a session reads the whole conversation again: in Create_00 the orchestrator was 78 % of the cache reads, and one session grew to 338k tokens over 126 steps, reading 30 M. The agent now also asks for a fresh session after each task of its feature document and after recording a stage: `--request-restart --done TEXT`, refused (STATE_DOCUMENT_NOT_UPDATED) until the document was updated since the session started — `.qf/sessions/started`, written by the launcher — and the launcher shows *Done: TEXT. A fresh session starts in 15 s.* It reads large files in parts, a log's failing part, GitHub's fields with `--jq`, and the state and gates with the new `--brief`: one line per finding, every finding kept, messages cut at 160 characters. On a retry, `count_retries_tool` names the findings the same way. Appendix A.1 *A fresh session after every task, and short output*. Origin: internal (D132 B).
