@@ -55,13 +55,25 @@ def _answers(*given):
 # ── the mode menu ──────────────────────────────────────────────────────────
 
 
-def test_a_critical_product_offers_no_mode():
+@pytest.mark.parametrize(
+    ("criticality", "mode", "orchestrator", "warned"),
+    [
+        ("standard", "bot_decides_all", "claude {prompt}", True),
+        ("standard", "bot_decides_all", "claude --model sonnet {prompt}", False),
+        ("high", "bot_decides_all", "claude {prompt}", False),
+        ("standard", "bot_decides_routine", "claude {prompt}", False),
+    ],
+)
+def test_it_warns_when_it_takes_red_lines_on_the_orchestrators_model(
+    criticality, mode, orchestrator, warned
+):
+    from tools.run_approver_bot_session_tool import same_model
+
     shown = []
-    bot = ApproverBotConfig("critical", tuple(ALL), "links_only", True)
-    assert choose_mode(bot, _answers(), shown.append) is None
-    assert shown == [
-        "This product is critical: you decide everything; the approver_bot does not run."
-    ]
+    bot = ApproverBotConfig(criticality, tuple(ALL), "links_only", True)
+    values = {"QF_COMMAND_TO_START_ORCHESTRATOR_SESSION": orchestrator}
+    assert same_model(bot, mode, lambda p: ["claude", p], values, shown.append) is warned
+    assert bool(shown) is warned
 
 
 def test_without_a_configuration_the_approver_bot_does_not_run():
@@ -355,6 +367,7 @@ def _handed(root, choice, mode, select=2):
         ("bot_decides_routine", False, "proposal"),
         ("bot_decides_routine", True, "answer"),
         ("bot_decides_all", True, "answer"),
+        ("bot_decides_all", False, "proposal"),  # high: a choice not routine is the person's
     ],
 )
 def test_a_choice_is_decided_only_when_routine_in_a_deciding_mode(product, mode, routine, kind):
@@ -465,3 +478,33 @@ def test_a_chat_that_stopped_looking_is_not_waited_for(product):
                         clock=lambda: old + 601)  # fmt: skip
     assert found == (None, "is not listening: its chat stopped looking for work")
     assert not (product / CHOICES).exists()
+
+
+def test_on_standard_from_stage_4_it_answers_any_choice_and_lists_it(product):
+    from product_builder import approve_checkpoint
+
+    from tools.run_approver_bot_session_tool import red_lines_since_release
+
+    with_bot(product, modes=ALL, criticality="standard")
+    for n in (1, 2, 3):
+        approve_checkpoint(product, n)
+    answer, _ = _handed(product, {**CHOICE, "routine": False}, "bot_decides_all")
+    assert answer["kind"] == "answer"
+    (line,) = red_lines_since_release(read_product_config(product))
+    assert "Deliver the design now?" in line and "a choice not marked routine" in line
+
+
+def test_a_red_line_taken_is_said_and_kept(product, tmp_path):
+    from product_builder import approve_checkpoint
+
+    with_bot(product, modes=ALL, criticality="standard")
+    for n in (1, 2, 3):
+        approve_checkpoint(product, n)
+    head = git_head(product)
+    pull = pull_request(1, head, files=["docs/architecture/x.md"], reviews=[review(AGENT, head)])
+    said, posted = _decide(product, tmp_path, pull, mode="bot_decides_all")
+    assert posted[0][3] == "APPROVE"
+    assert "It decided red lines in the person's place: it changes the architecture" in posted[0][4]
+    kept = product / ".qf/approver_bot_memory/decisions" / f"1-{head[:7]}.yaml"
+    taken = yaml.safe_load(kept.read_text())["red_lines"]
+    assert taken[0].startswith("it changes the architecture")

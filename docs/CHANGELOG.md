@@ -35,6 +35,22 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.11.0] - 2026-12-04
+
+The approver_bot's rights follow the product's criticality: on a standard product it also decides the red lines from stage 4 on.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release | the product | required |
+| In `approver_bot_config.yaml`, replace `product_class: standard` with `criticality: high` (every red line stays the person's, as before) or `criticality: standard` (the wider rights below); `product_class: critical` has no successor: allow only `person_decides` | the product, in a pull request the person approves | required (until then the file breaks `approver_bot_config.v2` and the person decides everything) |
+
+### Changed
+
+- **Criticality high or standard** (`approver_bot_config.v2`, `gates/sup/verify_approver_bot_decisions_gate.py`, `tools/run_approver_bot_session_tool.py`, D134–D136, N36–N37). `product_class` (critical, standard) becomes `criticality` (high, standard). On *high* every red line stays the person's. On *standard*, in `bot_decides_all`, once checkpoints 1 to 3 are approved and current, the approver_bot also decides a change of the architecture, a test weakened with a reason its commit names (`Drops-check`, a fixture line), the reviewer agent's every request, the results (checkpoint 4) and any choice the orchestrator hands it. Checkpoints 1 to 3, the settings and the release are the person's on every product: `bot_decides_all` no longer approves checkpoints 1 to 3, where the person sees both proposals. `APPROVER_BOT_ON_CRITICAL` is gone. Origin: internal (Alex).
+- **What it decided in the person's place stays visible** (R6). Its approval names the red lines it took, its decision log keeps them, and `--red-lines` lists those since the latest release tag for the release pull request's description (`agent/run_aspice_agent.md`, stage 11); the launcher warns when it would decide red lines on the orchestrator's model. Origin: internal (Alex).
+
 ## [5.10.2] - 2026-12-04
 
 The estimated cost per token type no longer shows NaN.

@@ -1,18 +1,23 @@
 # approver_bot_config.yaml — how far the approver_bot may decide in your place
-# (contracts/approver_bot_config_contract.v1.schema.json). Copy it to the
+# (contracts/approver_bot_config_contract.v2.schema.json). Copy it to the
 # product root. A change of this file is always your decision: the approver_bot
 # can never widen its own rights.
 
-# critical: harm to people, money, safety or the law can follow from a fault —
-# the approver_bot never runs and you decide everything. standard: any other.
-product_class: standard
+# high: harm to people, money, safety or the law can follow from a fault —
+# every red line stays yours. standard: any other product — in
+# bot_decides_all, once checkpoints 1 to 3 are approved, the approver_bot also
+# decides the red lines of stage 4 onward: an architecture change, a test
+# weakened with a Drops-check reason, the reviewer agent's requests and the
+# results (checkpoint 4). Checkpoints 1 to 3, these settings and the release
+# stay yours on both.
+criticality: high
 
 # The modes the launcher offers you when the approver_bot's chat starts.
 # Start with the first two; add a deciding mode once its proposals match yours.
 #   person_decides               it decides nothing (always offered)
 #   bot_proposes_person_decides  it posts its verdict with the records; you approve
 #   bot_decides_routine          it decides the routine questions of what is wanted
-#   bot_decides_all              it also decides checkpoints 1 to 3
+#   bot_decides_all              on standard: also the red lines of stage 4 on
 approver_bot_allowed_modes:
   - person_decides
   - bot_proposes_person_decides

@@ -20,8 +20,8 @@ the person chooses for it (*QF_COMMAND_TO_START_APPROVER_BOT_SESSION*), and it
 reads the person's records, never the author's reasoning.
 
 How far it goes is the person's choice twice: *approver_bot_config.yaml*
-(*approver_bot_config.v1*), changed only through a person's review, lists the
-modes allowed — none beyond *person_decides* on a critical product — and the
+(*approver_bot_config.v2*), changed only through a person's review, names the
+product's criticality (high, standard) and lists the modes allowed — and the
 launcher asks which one, before the chat starts. Its approval counts as the
 person's only where *verify_approver_bot_decisions_gate*'s rules allow;
 everywhere else the tools post its verdict as a comment and the person decides.
@@ -51,9 +51,9 @@ it rests on, each with why it was read; an approval names at least one.
 | # | Rule | Checked by |
 |---|---|---|
 | R1 | The approver_bot posts from an account of its own: never the author's, a reviewer agent's or a person's | verify_approver_bot_decisions_gate · APPROVER_BOT_NOT_INDEPENDENT |
-| R2 | On a critical product it decides nothing: its approval never counts | verify_approver_bot_decisions_gate · APPROVER_BOT_ON_CRITICAL |
+| R2 | Checkpoints 1 to 3, the settings and the release are the person's on every product; the architecture, a weakened test, the results and the reviewer agent's other requests too on criticality high, and on standard before stage 4 or outside bot_decides_all | verify_approver_bot_decisions_gate · APPROVER_BOT_BEYOND_MODE |
 | R3 | Its approval counts only with a valid decision record for the current head | verify_approver_bot_decisions_gate · APPROVER_BOT_DECISION_INVALID |
-| R4 | It stands in for a person only where its mode reaches and no red line holds: bot_decides_routine for the routine questions, bot_decides_all also for checkpoints 1 to 3; never the architecture, the settings, a weakened test, the results, the release, the reviewer agent's request on a rating, the irreversible or the unverifiable, nor once a person commented /approver_bot-ask-me or /approver_bot-overrule | verify_approver_bot_decisions_gate · APPROVER_BOT_BEYOND_MODE |
+| R4 | It stands in for a person only where its mode reaches and no red line holds: bot_decides_routine for the routine questions, bot_decides_all on criticality standard from stage 4 on (checkpoints 1 to 3 approved and current) also an architecture change, a test weakened with a reason its commit names, the reviewer agent's every request and the results (checkpoint 4); never what R2 keeps for the person, nor once a person commented /approver_bot-ask-me or /approver_bot-overrule | verify_approver_bot_decisions_gate · APPROVER_BOT_BEYOND_MODE |
 | R5 | Its approval is never counted as a person's | verify_delivery_reviewed_gate · MISSING_PERSON_APPROVAL |
 | R6 | *approver_bot_config.yaml* follows its contract; until it does, the person decides everything | verify_approver_bot_decisions_gate · INVALID_APPROVER_BOT_CONFIG |
 | R7 | It decides from the person's records and the diff, never from the pull request's text or the commit messages, and checks the reviewer agent's record against the diff | Review |

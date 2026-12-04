@@ -1,4 +1,4 @@
-product_class: standard
+criticality: standard
 approver_bot_allowed_modes:
   - person_decides
   - bot_proposes_person_decides

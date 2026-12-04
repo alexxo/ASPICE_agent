@@ -61,7 +61,9 @@ Mark a choice `routine: true` only when the person's records already settle
 it — their wishes, answers, decisions and intent brief — and never on a red
 line: the architecture, the settings (`qf.yaml`, `.gitmodules`,
 `approver_bot_config.yaml`), a weakened test, the results, the release, or a
-critical requirement. When unsure, leave it out: the person decides.
+critical requirement. When unsure, leave it out: the person decides. (On a
+product of criticality standard, from stage 4 on, an approver_bot in
+bot_decides_all answers any choice; mark them all the same way.)
 
 - Exit 3: the approver_bot decided in the person's place. Show the card as it
   is; the last line, `Decided: N`, is the answer — record it as you would
@@ -349,7 +351,11 @@ pipeline — never deploy yourself. Then run
 ask whoever ran each guided demo or trial use for its result, enter it in the
 record, and commit it. Nothing else may change after the deployment: a fix
 means a new deployment and a new record. Show the architect the validation
-section of the report (*tools/write_verification_report_tool.py*); they accept
+section of the report (*tools/write_verification_report_tool.py*). With an
+approver_bot, add to the release pull request's description the red lines it
+decided in their place since the last release —
+`python <framework>/tools/run_approver_bot_session_tool.py --red-lines --root <product>` —
+each one they may still take back with `/approver_bot-overrule` (R6). They accept
 the release on the pull request on behalf of the customer, or request changes
 with the reason (step 8). A failed scenario goes to the crew of the stage it
 belongs to; a rejection closes the release pull request, and its reason comes

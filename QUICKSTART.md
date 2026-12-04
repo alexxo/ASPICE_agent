@@ -581,20 +581,22 @@ the person the setup works. No row: ask the person what the status line under
 the prompt shows; `cost not recorded: <reason>` names what to fix, and the
 guide's *When something goes wrong* says how. Check again after the fix.
 
-### The approver_bot — optional, on a product that is not critical
+### The approver_bot — optional
 
 Only if the person wants an agent to take some of their decisions. Nothing
 depends on it; without it the person decides everything, as before. Tell the
 person what it is: an agent of its own — its own GitHub account, its own chat,
 any LLM they choose — that decides in their place only within the modes they
-allow, and never the red lines: the architecture, the settings, a weakened
-test, the results, the release. On a critical product (harm to people, money,
-safety or the law) it never runs.
+allow. Checkpoints 1 to 3 (diagrams, requirements, stack), the settings and
+the release stay theirs always. The other red lines — the architecture, a
+weakened test, the results — stay theirs on a product of criticality high
+(harm to people, money, safety or the law); on criticality standard, in
+bot_decides_all, it decides them too from stage 4 on.
 
 The agent prepares one pull request; the person does the rest:
 
 1. *The agent:* copy `.framework/templates/approver_bot_config.yaml` to the
-   product root and set `product_class` as the person says; add
+   product root and set `criticality` as the person says; add
    `review.approver_bot: <its account>` to `qf.yaml`; draft
    `docs/approver_bot_intent-brief.md` — one ```` ```yaml approver_bot_intent_brief ````
    block (`approver_bot_intent_brief.v1`): the purpose, the priorities with an

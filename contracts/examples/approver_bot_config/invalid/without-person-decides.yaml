@@ -1,3 +1,3 @@
-product_class: standard
+criticality: standard
 approver_bot_allowed_modes: [bot_decides_all]
 approver_bot_memory: links_only

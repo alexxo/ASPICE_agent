@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "approver_bot_config_contract.v2",
+  "title": "approver_bot_config.v2",
+  "description": "How far the approver_bot may decide in the person's place on this product: approver_bot_config.yaml at the product root, a file only a person's review changes (classify_pull_request_tool). Without the file the person decides everything (person_decides).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "criticality",
+    "approver_bot_allowed_modes",
+    "approver_bot_memory"
+  ],
+  "properties": {
+    "criticality": {
+      "description": "high: a fault can harm people, money, safety or the law; the approver_bot keeps to its modes and every red line is the person's. standard: any other product; in bot_decides_all, once checkpoints 1 to 3 are approved and current (stage 4 onward), it also decides the red lines of the later stages: a change of the architecture, a test weakened with a Drops-check reason, the reviewer agent's every request and the results (checkpoint 4) (D134-D136).",
+      "enum": [
+        "high",
+        "standard"
+      ]
+    },
+    "approver_bot_allowed_modes": {
+      "description": "The modes the launcher offers at the start of each approver_bot session, and no other: person_decides (the approver_bot decides nothing), bot_proposes_person_decides (it posts its verdict with sources, the person approves), bot_decides_routine (it approves the routine person reviews: disagreements, open design questions, the reviewer agent's request on a meaning or the scope), bot_decides_all (on a standard product also the red lines of stage 4 onward). Never in its place, on any product: checkpoints 1 to 3 (diagrams, requirements, stack), the settings, the release (checkpoint 5); on a high product also the architecture, a weakened test and the results.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "contains": {
+        "const": "person_decides"
+      },
+      "items": {
+        "enum": [
+          "person_decides",
+          "bot_proposes_person_decides",
+          "bot_decides_routine",
+          "bot_decides_all"
+        ]
+      }
+    },
+    "approver_bot_memory": {
+      "description": "How the approver_bot's memory finds the records of a decision: links_and_rag (the records traced from the change, then the most similar ones from a local index, Ollama embeddings) or links_only (the traced records).",
+      "enum": [
+        "links_and_rag",
+        "links_only"
+      ]
+    }
+  }
+}

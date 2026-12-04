@@ -8,8 +8,10 @@ product folder:
 Before any LLM starts, this launcher — plain code — asks which mode the
 approver_bot runs in, offering only those approver_bot_config.yaml allows
 (D105 A): person_decides, bot_proposes_person_decides, bot_decides_routine,
-bot_decides_all. On a critical product it offers none: the person decides
-everything. To change the mode, the person restarts the launcher (D106 A).
+bot_decides_all. On a product of criticality standard, bot_decides_all also
+takes the red lines of stage 4 onward (D134-D136); the launcher then warns when
+the chat runs on the orchestrator's model. To change the mode, the person
+restarts the launcher (D106 A).
 
 It then starts the chat with the command the person's
 ~/.aspice_agent_secrets/.env names, QF_COMMAND_TO_START_APPROVER_BOT_SESSION
@@ -47,7 +49,12 @@ The chat acts only through this tool:
                                 bot_decides_all when the choice is marked
                                 routine, a proposal otherwise; without --select
                                 it leaves the choice to the person
-                                (approver_bot_answer.v1, D130 A)
+                                (approver_bot_answer.v1, D130 A); with the
+                                wider rights of a standard product (stage 4
+                                onward, bot_decides_all) any choice
+    --red-lines                 the red lines the approver_bot decided in the
+                                person's place since the latest release tag,
+                                for the release pull request (R6)
     --request-retry --pull-request N
                                 asks the watcher to review a stopped head again
                                 (D123 A): once per head, never after the
@@ -107,6 +114,8 @@ __all__ = [
     "listening",
     "model_of",
     "overrule_choice",
+    "red_lines_since_release",
+    "same_model",
     "running_mode",
     "next_items",
     "request_retry",
@@ -134,7 +143,7 @@ MODES = {
     "person_decides": "the approver_bot decides nothing; you decide everything",
     "bot_proposes_person_decides": "it posts its verdict with the records; you approve",
     "bot_decides_routine": "it decides the routine questions; you keep the checkpoints",
-    "bot_decides_all": "it also decides checkpoints 1 to 3; you keep the red lines",
+    "bot_decides_all": "on a standard product also the red lines from stage 4 on",
 }
 DECIDING = ("bot_decides_routine", "bot_decides_all")
 
@@ -148,9 +157,6 @@ class Refused(Exception):
 
 def choose_mode(bot: ApproverBotConfig, ask=input, out=print) -> str | None:
     """The mode the person chooses among those allowed; None: the approver_bot does not run."""
-    if bot.critical:
-        out("This product is critical: you decide everything; the approver_bot does not run.")
-        return None
     modes = [m for m in MODES if bot.allows(m)]
     if modes == ["person_decides"]:
         out(
@@ -256,6 +262,7 @@ def run(
     command = approver_bot_command(values)
     token = approver_bot_token(home)
     memory_ready(config, bot)
+    same_model(bot, mode, command, values, out)
     framework = config.framework_dir.relative_to(config.root).as_posix()
     prompt = f"Follow {framework}/agent/run_approver_bot_agent.md. Your mode: {mode}."
     base = {**(os.environ if env is None else env), **values}
@@ -294,6 +301,25 @@ def _chats(config, argv, session_env, mode, start, sleep, out, stopping, marker)
             return 0
         _stop(child)
         out(f"The chat took {RESTART_AFTER} decisions: a fresh one starts.")
+
+
+def same_model(bot: ApproverBotConfig, mode: str, command, values: dict, out=print) -> bool:
+    """Warn when the approver_bot would take red lines on the orchestrator's model: one
+    model's blind spot passes both (R4). True when it warned."""
+    if not bot.standard or mode != "bot_decides_all":
+        return False
+    other = values.get("QF_COMMAND_TO_START_ORCHESTRATOR_SESSION")
+    if not other:
+        return False
+    mine = model_of(command("x"))
+    theirs = model_of([w.replace("{prompt}", "x") for w in shlex.split(other)])
+    if mine != theirs:
+        return False
+    out(
+        f"Warning: the approver_bot runs on the orchestrator's model ({mine}) and decides red "
+        f"lines: name another with --model in {SETTING} (~/.aspice_agent_secrets/.env)."
+    )
+    return True
 
 
 def model_of(argv: list[str]) -> str:
@@ -426,7 +452,11 @@ def answer_choice(
         raise Refused(f"No choice {cid} waits for an answer: the orchestrator asked the person.")
     if select is not None and not 1 <= select <= len(choice["select"]):
         raise Refused(f"--select {select}: choose 1 to {len(choice['select'])}.")
-    kind = "answer" if mode in DECIDING and choice.get("routine") and select else "proposal"
+    from gates.sup.verify_approver_bot_decisions_gate import wider
+
+    wide = wider(config, read_approver_bot_config(config.root), mode)
+    decides = mode in DECIDING and (choice.get("routine") or wide)
+    kind = "answer" if decides and select else "proposal"
     record = {
         "mode": mode,
         "choice": cid,
@@ -441,7 +471,14 @@ def answer_choice(
         raise Refused(f"The answer breaks approver_bot_answer.v1: {problems[0].message}")
     path = config.root / CHOICES / f"{cid}.answer.yaml"
     path.write_text(yaml.safe_dump(record, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    _keep_record(config, f"choice-{cid}", {"question": choice["question"], **record})
+    taken = (
+        ["a choice not marked routine"] if kind == "answer" and not choice.get("routine") else []
+    )
+    _keep_record(
+        config,
+        f"choice-{cid}",
+        {"question": choice["question"], **record, **({"red_lines": taken} if taken else {})},
+    )
     if not select:
         return f"choice {cid}: left to the person."
     label = choice["select"][select - 1]
@@ -583,11 +620,12 @@ def _body(record: dict, note: str = "") -> str:
     )
 
 
-def _may_stand_in(config: ProductConfig, pull, body: str) -> tuple[bool, str]:
-    """Whether an approval with this body would count as the person's, before posting it."""
+def _may_stand_in(config: ProductConfig, pull, body: str) -> tuple[bool, str, list[str]]:
+    """Whether an approval with this body would count as the person's, before posting
+    it, and the red lines it takes through the wider rights."""
     from dataclasses import replace
 
-    from gates.sup.verify_approver_bot_decisions_gate import stands_in
+    from gates.sup.verify_approver_bot_decisions_gate import stands_in, taken_over
     from gates.sup.verify_delivery_reviewed_gate import person_review
     from tools.classify_pull_request_tool import review_record
     from tools.read_approvals_tool import checkpoint_of
@@ -603,8 +641,9 @@ def _may_stand_in(config: ProductConfig, pull, body: str) -> tuple[bool, str]:
     checkpoint = checkpoint_of(trial.branch)
     review = person_review(config, trial, record)
     if checkpoint is None and not review.needed:
-        return False, "no person's review is asked for: there is nothing to decide"
-    return stands_in(config, trial, review, checkpoint)
+        return False, "no person's review is asked for: there is nothing to decide", []
+    ok, why = stands_in(config, trial, review, checkpoint)
+    return ok, why, taken_over(review, checkpoint) if ok else []
 
 
 def decide(
@@ -630,11 +669,13 @@ def decide(
         raise Refused(f"#{number} is not an open pull request.")
     model = model or os.environ.get(MODEL_ENV, "unknown")
     record = _record(mode, pull.head, verdict, reason, sources, model)
-    event, said, note = "COMMENT", "proposal posted; the person decides", ""
+    event, said, note, taken = "COMMENT", "proposal posted; the person decides", "", []
     if mode in DECIDING and verdict == "approve":
-        ok, why = _may_stand_in(config, pull, _body(record))
+        ok, why, taken = _may_stand_in(config, pull, _body(record))
         if ok:
             event, said = "APPROVE", "approved in the person's place"
+            if taken:
+                note = f" It decided red lines in the person's place: {'; '.join(taken)}."
         else:
             record = _record(mode, pull.head, "ask_person", reason, sources, model)
             note = f" This is the person's decision: {why}."
@@ -644,7 +685,8 @@ def decide(
     elif verdict == "ask_person":
         said = "handed to the person"
     post(repo, number, pull.head, event, _body(record, note))
-    _keep(config, number, pull.head, {**record, "posted": event})
+    kept = {**record, "posted": event, **({"red_lines": taken} if taken else {})}
+    _keep(config, number, pull.head, kept)
     return f"#{number} head {pull.head[:7]}: {said}."
 
 
@@ -665,6 +707,38 @@ def _keep_record(config: ProductConfig, name: str, record: dict) -> None:
     count.write_text(str(taken))
     if taken >= RESTART_AFTER:
         (config.root / MARKER).write_text(f"decisions: {taken}\n")
+
+
+def red_lines_since_release(config: ProductConfig) -> list[str]:
+    """The red lines the approver_bot decided in the person's place since the latest
+    release tag (all of them without one), one line each, oldest first (R6)."""
+    tag = subprocess.run(
+        ["git", "-C", str(config.root), "describe", "--tags", "--abbrev=0", "--match", "v*"],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    since = 0.0
+    if tag.returncode == 0:
+        when = subprocess.run(
+            ["git", "-C", str(config.root), "log", "-1", "--format=%ct", tag.stdout.strip()],
+            capture_output=True, text=True,
+        )  # fmt: skip
+        since = float(when.stdout.strip() or 0)
+    folder = config.root / DECISIONS
+    lines = []
+    files = (
+        sorted(folder.glob("*.yaml"), key=lambda f: f.stat().st_mtime) if folder.is_dir() else []
+    )
+    for file in files:
+        if file.stat().st_mtime < since:
+            continue
+        record = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+        if record.get("red_lines"):
+            what = (
+                f"#{record['pull_request']}" if "pull_request" in record
+                else f"choice '{record.get('question', file.stem)}'"
+            )  # fmt: skip
+            lines.append(f"- {what}: {'; '.join(record['red_lines'])} — {record.get('reason', '')}")
+    return lines
 
 
 def request_retry(config: ProductConfig, number: int, mode: str | None = None) -> str:
@@ -708,6 +782,7 @@ def main(argv: list[str] | None = None) -> int:
     which.add_argument("--next", action="store_true", help="what waits for a decision")
     which.add_argument("--decide", action="store_true", help="post one decision")
     which.add_argument("--request-retry", action="store_true", help="retry a stopped review")
+    which.add_argument("--red-lines", action="store_true", help="red lines it decided (R6)")
     parser.add_argument("--wait", type=int, default=0, help="--next: seconds to wait for work")
     parser.add_argument("--pull-request", type=int)
     parser.add_argument("--choice", help="--decide: the ID of a choice --next listed")
@@ -717,12 +792,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", action="append", default=[], help="PATH=WHY")
     args = parser.parse_args(argv)
     try:
-        if not (args.next or args.decide or args.request_retry):
+        if not (args.next or args.decide or args.request_retry or args.red_lines):
             signal.signal(signal.SIGINT, lambda *_: None)  # the chat reads Ctrl+C itself
             stopping = threading.Event()
             signal.signal(signal.SIGTERM, lambda *_: stopping.set())
             return run(args.root, stopping=stopping.is_set)
         config = read_product_config(args.root)
+        if args.red_lines:
+            print("\n".join(red_lines_since_release(config)) or "None since the latest release.")
+            return 0
         if args.request_retry:
             if args.pull_request is None:
                 parser.error("--request-retry needs --pull-request N")

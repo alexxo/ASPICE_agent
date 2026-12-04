@@ -1,8 +1,8 @@
 """verify_approver_bot_decisions_gate — SUP.1 BP1: the approver_bot decides only where allowed.
 
-The approver_bot is an agent that decides in the person's place on a product
-that is not critical, within the modes the person allows in
-approver_bot_config.yaml (approver_bot_config.v1) and the one they chose when
+The approver_bot is an agent that decides in the person's place, within the
+modes the person allows in approver_bot_config.yaml (approver_bot_config.v2)
+and the one they chose when
 its session started. It posts from its own host account, qf.yaml
 review.approver_bot, so its approval never counts as a person's: it stands in
 for one only through this module's rules, which verify_delivery_reviewed_gate
@@ -18,15 +18,19 @@ pull request asks a person for:
   findings closed without a change, open questions of a design's stories, the
   reviewer agent's request about a meaning (condition 2) or the scope
   (condition 3);
-- bot_decides_all: also the checkpoint decisions 1 to 3 (diagrams,
-  requirements, stack).
+- bot_decides_all: the same; on a product of criticality standard, from stage
+  4 on — checkpoints 1 to 3 approved and current — also the red lines of the
+  later stages: a change of the architecture, a test weakened with a reason
+  its commit names (Drops-check, a fixture line), the reviewer agent's every
+  request and the results of software verification (checkpoint 4) (D134-D136).
 
-Never, whatever the mode: on a critical product; for a change of the
-architecture or of the product's settings (qf.yaml, .gitmodules,
-approver_bot_config.yaml); for a weakened test; for the results of software
-verification (checkpoint 4); for the release (checkpoint 5); or where the
-reviewer agent asks a person because a rating looks too low, it cannot be
-undone or it cannot be verified (conditions 1, 4, 5); nor once a person
+Never, whatever the mode or the criticality: the checkpoint decisions 1 to 3
+(diagrams, requirements, stack: the person's own review, D135 A); a change of
+the product's settings (qf.yaml, .gitmodules, approver_bot_config.yaml); the
+release (checkpoint 5). Never on a product of criticality high, nor before
+stage 4: a change of the architecture; a weakened test; the results
+(checkpoint 4); the reviewer agent's request because a rating looks too low,
+it cannot be undone or it cannot be verified (conditions 1, 4, 5). Nor once a person
 commented /approver_bot-ask-me (they decide it themselves) or
 /approver_bot-overrule (they took its decision back) on the pull request. A
 mode the configuration
@@ -35,8 +39,7 @@ decision it was merged on.
 
 The gate makes misuse visible on an open pull request, until a person approves
 its head: the approver_bot's account is the author's, a reviewer agent's or a
-person's (APPROVER_BOT_NOT_INDEPENDENT); it approved on a critical product
-(APPROVER_BOT_ON_CRITICAL); its approval of the head carries no valid decision
+person's (APPROVER_BOT_NOT_INDEPENDENT); its approval of the head carries no valid decision
 record (APPROVER_BOT_DECISION_INVALID); or it approved what its mode or a red
 line keeps for a person (APPROVER_BOT_BEYOND_MODE). An approver_bot_config.yaml
 that breaks its contract is reported too (INVALID_APPROVER_BOT_CONFIG): until it
@@ -75,6 +78,8 @@ __all__ = [
     "person_commands",
     "red_lines",
     "stands_in",
+    "taken_over",
+    "wider",
 ]
 
 GATE = "verify_approver_bot_decisions_gate"
@@ -85,7 +90,8 @@ DECIDING = (ROUTINE, ALL)
 ASK_ME = "/approver_bot-ask-me"
 OVERRULE = "/approver_bot-overrule"
 ROUTINE_CONDITIONS = {2, 3}  # the reviewer agent's request: a meaning, the scope
-CHECKPOINTS = {1, 2, 3}  # diagrams, requirements, stack; never 4 (results) or 5 (release)
+WIDE_CHECKPOINTS = {4}  # results: the approver_bot's only in the wider rights (D136 A)
+OWN = ((1, "diagrams"), (2, "requirements"), (3, "stack"))  # the person's own review
 
 
 def decision_of(body: str) -> tuple[dict | None, str | None]:
@@ -104,27 +110,47 @@ def decision_of(body: str) -> tuple[dict | None, str | None]:
     return blocks[0].data, None
 
 
-def red_lines(review, checkpoint: int | None, bot: ApproverBotConfig | None = None) -> list[str]:
-    """What keeps this pull request for a person, whatever the approver_bot's mode;
-    review is classify_pull_request_tool's Classification."""
+def red_lines(review, checkpoint: int | None, wide: bool = False) -> list[str]:
+    """What keeps this pull request for a person; review is classify_pull_request_tool's
+    Classification. wide: the approver_bot's wider rights — criticality standard,
+    bot_decides_all, stage 4 onward (wider()) — which leave the person the
+    checkpoints 1 to 3 and 5, the settings and a weakening no commit explains."""
     found = []
-    if bot is not None and bot.critical:
-        found.append("the product is critical")
     if checkpoint is not None:
-        if checkpoint not in CHECKPOINTS:
+        if not (wide and checkpoint in WIDE_CHECKPOINTS):
             found.append(f"checkpoint {checkpoint} is the person's")
         return found
     for reason in review.reasons:
-        if reason.startswith(("changes the architecture", "changes the product's settings")):
+        settings = reason.startswith("changes the product's settings")
+        if settings or (reason.startswith("changes the architecture") and not wide):
             found.append(f"it {reason}")
-    if review.weakenings:
-        found.append("a test got weaker")
-    if review.proves:
+    if any(not (wide and w.declared) for w in review.weakenings):
+        found.append("a test got weaker" + (" without a reason its commit names" if wide else ""))
+    if review.proves and not wide:
         found.append("it brings the results (checkpoint 4)")
     request = review.request
-    if request and request.get("condition") not in ROUTINE_CONDITIONS:
+    if request and request.get("condition") not in ROUTINE_CONDITIONS and not wide:
         found.append(f"the reviewer agent asks a person (condition {request.get('condition')})")
     return found
+
+
+def taken_over(review, checkpoint: int | None) -> list[str]:
+    """The red lines the approver_bot decides only through its wider rights: what a
+    person decides on a product of criticality high (for the release's list, R6)."""
+    return [
+        r for r in red_lines(review, checkpoint) if r not in red_lines(review, checkpoint, True)
+    ]
+
+
+def wider(config: ProductConfig, bot: ApproverBotConfig | None, mode: str) -> bool:
+    """Whether the approver_bot has its wider rights: criticality standard, mode
+    bot_decides_all, and the person's own review — checkpoints 1 to 3 — approved and
+    current, so stage 4 onward (D134-D136)."""
+    from tools.read_approvals_tool import approval_state
+
+    if bot is None or not bot.standard or mode != ALL:
+        return False
+    return all(approval_state(config, n, what).status == "approved" for n, what in OWN)
 
 
 def person_commands(config: ProductConfig, pull: PullRequest) -> dict[str, list[str]]:
@@ -184,9 +210,10 @@ def stands_in(
             return False, f"{APPROVER_BOT_CONFIG_FILE} breaks its contract"
         if not bot.allows(record["mode"]):
             return False, f"{APPROVER_BOT_CONFIG_FILE} does not allow mode {record['mode']}"
-    else:
-        bot = None
-    lines = red_lines(review, checkpoint, bot)
+        wide = wider(config, bot, record["mode"])
+    else:  # it keeps the rights it was merged with: the open pull request was checked then
+        wide = record["mode"] == ALL
+    lines = red_lines(review, checkpoint, wide)
     if lines:
         return False, "; ".join(lines)
     if not _reaches(record["mode"], checkpoint):
@@ -244,16 +271,6 @@ def _misuse(config, repo, pull: PullRequest, bot: ApproverBotConfig | None) -> l
                 None,
                 f"{where} was opened by the approver_bot's account {account}: it may not "
                 "approve its own work.",
-            )
-        ]
-    if bot is not None and bot.critical:
-        return [
-            Finding(
-                "APPROVER_BOT_ON_CRITICAL",
-                ".",
-                None,
-                f"The approver_bot approved {where} on a critical product: a person decides "
-                "everything here, so its approval does not count. A person reviews the head.",
             )
         ]
     record, why = decision_of(latest.body)

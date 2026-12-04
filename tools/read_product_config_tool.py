@@ -7,7 +7,7 @@ missing or invalid file is a ConfigError, which a gate turns into a finding and
 fails closed on.
 
 It also reads approver_bot_config.yaml, how far the approver_bot may decide in
-the person's place (approver_bot_config.v1): without the file the person
+the person's place (approver_bot_config.v2): without the file the person
 decides everything; an invalid one is a ConfigError (INVALID_APPROVER_BOT_CONFIG),
 and whoever reads it lets the person decide.
 """
@@ -152,20 +152,19 @@ def read_product_config(root: Path) -> ProductConfig:
 class ApproverBotConfig:
     """approver_bot_config.yaml; present False: no file, the person decides everything."""
 
-    product_class: str = "standard"
+    criticality: str = "high"
     allowed_modes: tuple[str, ...] = (PERSON_DECIDES,)
     memory: str = "links_only"
     present: bool = False
 
     @property
-    def critical(self) -> bool:
-        return self.product_class == "critical"
+    def standard(self) -> bool:
+        """Whether the approver_bot may take the red lines of stage 4 onward in
+        bot_decides_all (D134-D136)."""
+        return self.criticality == "standard"
 
     def allows(self, mode: str) -> bool:
-        """Whether a session may run in this mode: never beyond person_decides on a
-        critical product."""
-        if self.critical:
-            return mode == PERSON_DECIDES
+        """Whether a session may run in this mode."""
         return mode in self.allowed_modes
 
 
@@ -186,11 +185,11 @@ def read_approver_bot_config(root: Path) -> ApproverBotConfig:
         raise ConfigError(
             "INVALID_APPROVER_BOT_CONFIG",
             None,
-            f"{APPROVER_BOT_CONFIG_FILE} breaks approver_bot_config.v1 at "
+            f"{APPROVER_BOT_CONFIG_FILE} breaks approver_bot_config.v2 at "
             f"'{first.path or 'the file'}': {first.message}.",
         )
     return ApproverBotConfig(
-        data["product_class"],
+        data["criticality"],
         tuple(data["approver_bot_allowed_modes"]),
         data["approver_bot_memory"],
         True,

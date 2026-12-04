@@ -89,6 +89,7 @@ class Weakening:
     file: str
     before: str
     now: str
+    declared: bool = False  # its commit names the reason (Drops-check, a fixture line)
 
 
 @dataclass(frozen=True)
@@ -395,9 +396,9 @@ def _weakenings(
     for commit in commits(root, base):  # a check dropped openly is a weakened test (FB-96)
         said = message(root, commit.sha)
         for test, reason in drops(said).items():
-            found.append(Weakening(f"{test} ({commit.short})", "every check kept", reason))
+            found.append(Weakening(f"{test} ({commit.short})", "every check kept", reason, True))
         for path, reason in fixture_changes(said).items():  # FB-9
-            found.append(Weakening(f"{path} ({commit.short})", "its fixtures kept", reason))
+            found.append(Weakening(f"{path} ({commit.short})", "its fixtures kept", reason, True))
     return found
 
 

@@ -44,7 +44,7 @@ def product(tmp_path):
 
 def _memory(root, memory):
     (root / "approver_bot_config.yaml").write_text(
-        "product_class: standard\napprover_bot_allowed_modes: [person_decides]\n"
+        "criticality: standard\napprover_bot_allowed_modes: [person_decides]\n"
         f"approver_bot_memory: {memory}\n"
     )
     (root / BRIEF).write_text(
@@ -135,17 +135,17 @@ def test_without_a_configuration_the_person_decides(product):
     assert not bot.allows("bot_proposes_person_decides")
 
 
-def test_a_critical_product_allows_no_mode_but_the_persons(product):
+def test_the_criticality_is_read(product):
     (product / "approver_bot_config.yaml").write_text(
-        "product_class: critical\napprover_bot_allowed_modes: [person_decides, bot_decides_all]\n"
+        "criticality: high\napprover_bot_allowed_modes: [person_decides, bot_decides_all]\n"
         "approver_bot_memory: links_only\n"
     )
     bot = read_approver_bot_config(product)
-    assert bot.critical and not bot.allows("bot_decides_all")
+    assert not bot.standard and bot.allows("bot_decides_all")
 
 
 def test_a_configuration_breaking_its_contract_is_an_error(product):
-    (product / "approver_bot_config.yaml").write_text("product_class: standard\n")
+    (product / "approver_bot_config.yaml").write_text("criticality: standard\n")
     with pytest.raises(ConfigError) as err:
         read_approver_bot_config(product)
     assert err.value.rule == "INVALID_APPROVER_BOT_CONFIG"

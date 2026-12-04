@@ -47,13 +47,13 @@ def product(tmp_path):
     return root
 
 
-def with_bot(root, modes=ROUTINE, product_class="standard", account=BOT):
+def with_bot(root, modes=ROUTINE, criticality="high", account=BOT):
     """qf.yaml names the approver_bot's account; approver_bot_config.yaml allows the modes."""
     qf = yaml.safe_load((root / "qf.yaml").read_text())
     qf["review"]["approver_bot"] = account
     (root / "qf.yaml").write_text(yaml.safe_dump(qf, sort_keys=False))
     config = {
-        "product_class": product_class,
+        "criticality": criticality,
         "approver_bot_allowed_modes": list(modes),
         "approver_bot_memory": "links_only",
     }
@@ -117,13 +117,6 @@ def test_a_mode_the_configuration_does_not_allow_does_not_count(product, tmp_pat
     assert "MISSING_PERSON_APPROVAL" in _rules(product, tmp_path, monkeypatch, pull, delivery)
 
 
-def test_on_a_critical_product_it_decides_nothing(product, tmp_path, monkeypatch):
-    head = git_head(with_bot(product, product_class="critical"))
-    pull = _disputed(head, decision(head))
-    assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_ON_CRITICAL"]
-    assert "MISSING_PERSON_APPROVAL" in _rules(product, tmp_path, monkeypatch, pull, delivery)
-
-
 RED_LINES = ["qf.yaml", "approver_bot_config.yaml", "docs/architecture/x.md"]
 
 
@@ -172,8 +165,8 @@ def _on_checkpoint_branch(root, checkpoint):
     return root
 
 
-@pytest.mark.parametrize(("checkpoint", "counts"), [(2, True), (5, False)])
-def test_in_mode_all_it_decides_checkpoints_1_to_3(
+@pytest.mark.parametrize(("checkpoint", "counts"), [(2, False), (5, False)])
+def test_checkpoints_1_to_3_and_5_stay_the_persons_in_mode_all(  # D135 A
     product, tmp_path, monkeypatch, checkpoint, counts
 ):
     head = git_head(_on_checkpoint_branch(with_bot(product, modes=ALL), checkpoint))
@@ -196,3 +189,105 @@ def test_routine_mode_does_not_decide_a_checkpoint(product, tmp_path, monkeypatc
         reviews=[review(AGENT, head), decision(head)],
     )  # fmt: skip
     assert _rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]
+
+
+# ── criticality standard: the red lines of stage 4 onward (D134-D136) ───────
+
+
+def _stage_4(root, criticality="standard", modes=ALL):
+    """The approver_bot configured, and checkpoints 1 to 3 approved: stage 4 onward."""
+    from product_builder import approve_checkpoint
+
+    with_bot(root, modes=modes, criticality=criticality)
+    for n in (1, 2, 3):
+        approve_checkpoint(root, n)
+    return root
+
+
+def _host_rules(root, tmp_path, monkeypatch, pull, gate=check):
+    from product_builder import checkpoint_pulls
+
+    pulls = [pull, *checkpoint_pulls(root)]
+    monkeypatch.setenv("QF_HOST_FILE", str(write_host(tmp_path / "host.json", pulls=pulls)))
+    return sorted(f.rule for f in gate(read_product_config(root)))
+
+
+def _architecture(head):
+    return pull_request(
+        1, head, files=["docs/architecture/x.md"],
+        reviews=[review(AGENT, head), decision(head, "bot_decides_all")],
+    )  # fmt: skip
+
+
+def test_on_standard_it_decides_an_architecture_change_from_stage_4(product, tmp_path, monkeypatch):
+    head = git_head(_stage_4(product))
+    pull = _architecture(head)
+    assert _host_rules(product, tmp_path, monkeypatch, pull) == []
+    assert "MISSING_PERSON_APPROVAL" not in _host_rules(
+        product, tmp_path, monkeypatch, pull, delivery
+    )
+
+
+@pytest.mark.parametrize(
+    ("criticality", "modes", "approved"),
+    [
+        ("high", ALL, True),  # a high product: every red line is the person's
+        ("standard", ROUTINE, True),  # only bot_decides_all widens (D136 A)
+        ("standard", ALL, False),  # before stage 4: checkpoints 1 to 3 not approved
+    ],
+)
+def test_otherwise_an_architecture_change_stays_the_persons(
+    product, tmp_path, monkeypatch, criticality, modes, approved
+):
+    if approved:
+        _stage_4(product, criticality, modes)
+    else:
+        with_bot(product, modes=modes, criticality=criticality)
+    head = git_head(product)
+    rules = _host_rules(product, tmp_path, monkeypatch, _architecture(head))
+    assert rules == ["APPROVER_BOT_BEYOND_MODE"]
+
+
+def test_on_standard_the_settings_stay_the_persons(product, tmp_path, monkeypatch):
+    head = git_head(_stage_4(product))
+    pull = pull_request(
+        1, head, files=["qf.yaml"],
+        reviews=[review(AGENT, head), decision(head, "bot_decides_all")],
+    )  # fmt: skip
+    assert _host_rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]
+
+
+@pytest.mark.parametrize(("checkpoint", "counts"), [(3, False), (4, True), (5, False)])
+def test_on_standard_it_decides_the_results_but_not_the_release(
+    product, tmp_path, monkeypatch, checkpoint, counts
+):
+    head = git_head(_on_checkpoint_branch(_stage_4(product), checkpoint))
+    pull = pull_request(
+        9, head, branch=f"checkpoint/{checkpoint}", files=["docs/notes.md"],
+        reviews=[review(AGENT, head), decision(head, "bot_decides_all")],
+    )  # fmt: skip
+    rules = _host_rules(product, tmp_path, monkeypatch, pull, delivery)
+    assert ("MISSING_PERSON_APPROVAL" in rules) is not counts
+
+
+def test_wider_rights_leave_the_person_what_no_commit_explains():
+    from types import SimpleNamespace
+
+    from gates.sup.verify_approver_bot_decisions_gate import red_lines, taken_over
+    from tools.classify_pull_request_tool import Weakening
+
+    said = Weakening("t.py (abc1234)", "every check kept", "flaky on CI", True)
+    silent = Weakening("t.py", "3 tests", "1 test(s) fewer")
+    request = {"condition": 4}
+
+    def pull(*weak, proves=(), reasons=()):
+        return SimpleNamespace(reasons=reasons, weakenings=weak, proves=proves, request=request)
+
+    assert red_lines(pull(said, proves=("REQ-0001",)), None, wide=True) == []
+    assert red_lines(pull(silent), None, wide=True) == [
+        "a test got weaker without a reason its commit names"
+    ]
+    assert taken_over(pull(said), None) == [
+        "a test got weaker",
+        "the reviewer agent asks a person (condition 4)",
+    ]

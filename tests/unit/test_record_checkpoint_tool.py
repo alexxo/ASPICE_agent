@@ -92,9 +92,9 @@ def test_no_decision_of_the_architect_waits(product, tmp_path):
     assert merged == []
 
 
-@pytest.mark.parametrize(("modes", "merges"), [("all", True), ("routine", False)])
-def test_the_approver_bot_in_mode_all_stands_in_for_the_architect(product, tmp_path, modes, merges):
-    """At checkpoints 1 to 3 its valid decision is the architect's, in mode bot_decides_all only."""
+@pytest.mark.parametrize(("modes", "merges"), [("all", False), ("routine", False)])
+def test_the_approver_bot_never_stands_in_at_checkpoints_1_to_3(product, tmp_path, modes, merges):
+    """Checkpoints 1 to 3 are the person's own review in every mode (D135 A)."""
     import subprocess
 
     from test_verify_approver_bot_decisions_gate import ALL, ROUTINE, decision, with_bot
