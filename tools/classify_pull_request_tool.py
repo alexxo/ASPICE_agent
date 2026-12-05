@@ -354,6 +354,7 @@ def _trace(config: ProductConfig, files: list[str]) -> _Traced:
 def _weakenings(
     config: ProductConfig, files: list[str], stack: dict | None, base: str
 ) -> list[Weakening]:
+    from gates.swe.verify_test_first_gate import fixture_keeps_checks
     from tools.read_unit_markers_tool import classify as kind_of
 
     root = config.root
@@ -398,6 +399,8 @@ def _weakenings(
         for test, reason in drops(said).items():
             found.append(Weakening(f"{test} ({commit.short})", "every check kept", reason, True))
         for path, reason in fixture_changes(said).items():  # FB-9
+            if fixture_keeps_checks(root, commit.sha, path):
+                continue  # every test kept its checks: nothing got weaker (FB-18)
             found.append(Weakening(f"{path} ({commit.short})", "its fixtures kept", reason, True))
     return found
 

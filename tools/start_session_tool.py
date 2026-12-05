@@ -92,7 +92,11 @@ from tools.read_product_config_tool import (  # noqa: E402
     ProductConfig,
     read_product_config,
 )
-from tools.run_stack_commands_tool import toolchain_env  # noqa: E402
+from tools.run_stack_commands_tool import (  # noqa: E402
+    read_stack,
+    run_command,
+    toolchain_env,
+)
 from tools.write_cost_ledger_tool import COSTS_DIR, write_row  # noqa: E402
 
 __all__ = [
@@ -302,6 +306,7 @@ class Result:
     refused: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     problem: str = ""  # why the session's answer cannot be used, though it ran
+    proven: dict[str, str] = field(default_factory=dict)  # coder: command → passed or why not
 
 
 def _stack(config: ProductConfig) -> dict:
@@ -559,7 +564,34 @@ def coder(
         f"{_instructions(PROMPTS['coder'])}"
     )
     output, code = _run(command(prompt), config.root, toolchain_env(config.root, env))
-    return Result("coder", output, code)
+    result = Result("coder", output, code)
+    result.proven = prove_coder(config)
+    failing = [f"{name} ({why})" for name, why in result.proven.items() if why != "passed"]
+    if failing:
+        result.problem = (
+            "the coder's work does not pass the stack's commands, run by the launcher after "
+            f"the session: {', '.join(failing)}; if its log shows it could not run them, "
+            "its start line misses a command (QF_COMMAND_TO_START_CODER_SESSION) or the "
+            "toolchain is not on its path (QF_PATH_TO_PRODUCT_TOOLCHAIN)"
+        )
+    return result
+
+
+def prove_coder(config: ProductConfig) -> dict[str, str]:
+    """Run the stack's checks and the unit suite after a coder session, in plain code
+    and in the product's toolchain, whatever the session could run itself (FB-20 of
+    Create_00): name → passed, or the exit code. Nothing is kept: the tree may change."""
+    stack = read_stack(config)
+    if stack is None:
+        return {}
+    commands = [("checks", name, entry) for name, entry in stack["checks"].items()]
+    if "unit" in stack["suites"]:
+        commands.append(("suites", "unit", stack["suites"]["unit"]))
+    found = {}
+    for kind, name, entry in commands:
+        run = run_command(config, kind, name, entry, cache=False)
+        found[name] = "passed" if run.exit_code == 0 else f"exit {run.exit_code}"
+    return found
 
 
 def start(
@@ -629,6 +661,8 @@ def main(argv: list[str] | None = None) -> int:
         "refused": result.refused,
         "skipped": result.skipped,
     }
+    if result.proven:
+        report["proven_by_the_launcher"] = result.proven
     if args.session == "clarify":
         report["questions"] = (LOGS / "clarify.yaml").as_posix()
     if result.problem:

@@ -35,9 +35,9 @@ checking whether it is still current.
 
 ## [Unreleased]
 
-## [5.12.0] - 2026-12-04
+## [5.12.0] - 2026-12-05
 
-Every CI run tells how long the tests took, so they cannot grow slow unnoticed.
+Every CI run tells how long the tests took; the stack's build runs on every change; a Drops-check line can name a test with spaces; the launcher proves a coder's work.
 
 ### Migration
 
@@ -45,10 +45,18 @@ Every CI run tells how long the tests took, so they cannot grow slow unnoticed.
 |---|---|---|
 | Move the framework pin to this release | the product | required |
 | Add the steps *Restore the test-time history*, *Test time* and *Keep the test-time history* to `.github/workflows/quality_gates.yml` as `templates/github/quality_gates.yml` has them, and `id: gates` on *Quality gates* | the product's CI file, in the pin's pull request | required (verify_required_checks_gate: the CI file keeps the template's framework steps) |
+| When the product is packaged, give the stack's *build* row a `run` (the command that packages it): it now runs on every change | `docs/architecture/stack.yaml` | optional (a build row without `run` runs nothing) |
 
 ### Added
 
 - **The test time, every run** (`tools/report_test_time_tool.py`, D137–D140). One line per suite on the run's summary page — its time, its budget, the median of the recent green runs on the main branch with the change against it, and its three slowest tests — e.g. `test time: unit 45 s of 120 s (median 40 s of 10 runs, +12 %); slowest: test_login 1.2 s, …`. The history is kept by CI between runs (actions/cache, the main branch's green full runs); a run of selected tests is shown, never recorded. The orchestrator tells the person the lines after every main-branch CI run (`agent/run_aspice_agent.md`). The framework's own CI does the same for its suite. The budgets are unchanged: the 420 s limit of the framework's suite and `check_time_budget_gate` stay until their replacement is decided. Origin: internal (Alex).
+- **The build runs on every change** (`check_stack_commands_gate` · BUILD_FAILED, D142 A). The stack's *build* row's `run` packages the product, kept once per tree like the suites: a product whose in-process suites pass but cannot be built no longer completes the flow. Origin: FB-17 (TBO-STUDIO), #37.
+- **The launcher proves a coder's work** (`tools/start_session_tool.py`, D144 A). After a coder session it runs the stack's checks and the unit suite itself, in the product's toolchain, and reports them (`proven_by_the_launcher`); one that does not pass makes the session exit 1 with the problem, naming the start line and the toolchain to check. Origin: FB-20 (Create_00_Input_excel), #39.
+
+### Fixed
+
+- **A Drops-check line can name a test with spaces** (`tools/read_commit_range_tool.py`, `gates/swe/verify_test_first_gate.py`, D141 A). The name ends at the dash, and names are compared with their spaces normalised (runs of spaces, a non-breaking one, the ends), so a changed vitest or jest test of a built unit can pass. Origin: FB-18 (TBO-STUDIO), #40.
+- **A Changes-fixture line counts as a weakened test only when a check is lost** (`tools/classify_pull_request_tool.py`, D143 A). When every test the file had keeps its checks (Python files), the fixture change needs no person; other languages' fixture changes stay a weakening. Origin: FB-18 (Create_00_Input_excel), #38.
 
 ## [5.11.0] - 2026-12-04
 

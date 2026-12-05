@@ -1,4 +1,4 @@
-"""check_stack_commands_gate — SWE.3 BP3, SWE.4 BP2: the declared checks and unit suite run clean.
+"""check_stack_commands_gate — SWE.3 BP3, SWE.4 BP2: checks, unit suite and build run clean.
 
 Every check of the stack (lint, format, static analysis) runs with the command
 its stack row declares, and the unit suite with the command of the verification
@@ -7,7 +7,10 @@ version the stack pins (decision 12). A check passes with exit code 0. The unit
 suite writes its JUnit XML results and its Cobertura XML coverage where the plan
 says; a failing test is verify_tests_to_requirements_link_gate's to
 report. The coverage over the whole report reaches the verification plan's
-minimum, in its metric (decision 16). The other suites run with their stages.
+minimum, in its metric (decision 16). The stack's build — its build row's run,
+when it gives one — packages the product on every change: a product whose
+in-process suites pass can still fail to build (BUILD_FAILED, FB-17 of
+TBO-STUDIO). The other suites run with their stages.
 Each command runs once per tree (decision 13).
 A selected run that selected no test runs nothing and is not short of results,
 and coverage is judged on full runs only (decision 32).
@@ -50,6 +53,20 @@ def check(config: ProductConfig) -> list[Finding]:
                     shown,
                     None,
                     f"checks.{name} ({entry['run']}) exited {run.exit_code}: {_tail(run.output)}",
+                )
+            )
+    for name, entry in stack.get("build", {}).items():
+        run = run_command(config, "build", name, entry)
+        if entry.get("version_command") and entry.get("version"):
+            findings += _version(shown, f"build {name}", entry, run)
+        if run.exit_code != 0:
+            findings.append(
+                Finding(
+                    "BUILD_FAILED",
+                    shown,
+                    None,
+                    f"The build ({entry['run']}) exited {run.exit_code}: the product cannot be "
+                    f"packaged. {_tail(run.output)}",
                 )
             )
     entry = stack["suites"].get("unit")

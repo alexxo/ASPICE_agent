@@ -201,11 +201,21 @@ def test_a_check_dropped_openly_is_a_weakening(product):
 def test_a_fixture_changed_openly_is_a_weakening(product):
     """FB-9: the fixture change a commit names is a question for a person."""
     path = _committed_test(product)
-    (product / path).write_text((product / path).read_text() + "\n")
+    text = (product / path).read_text()
+    (product / path).write_text(text.replace("assert ", "checked = ", 1))  # a check lost
     commit_all(product, f"test: a faster fixture\n\nChanges-fixture: {path} — time budget")
     (weakening,) = _classify(product, [path]).weakenings
     assert weakening.file.startswith(f"{path} (") and weakening.now == "time budget"
     assert weakening.before == "its fixtures kept"
+
+
+def test_a_fixture_change_that_keeps_every_check_is_no_weakening(product):
+    """FB-18 of Create_00: a test double gains a stub; no test loses a check."""
+    path = _committed_test(product)
+    text = (product / path).read_text()
+    (product / path).write_text("def _new_stub():\n    return None\n\n\n" + text)
+    commit_all(product, f"test: a new stub\n\nChanges-fixture: {path} — a new collaborator")
+    assert _classify(product, [path]).weakenings == ()
 
 
 def test_a_lowered_coverage_minimum_is_a_weakening(product):

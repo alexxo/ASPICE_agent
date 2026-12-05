@@ -77,6 +77,7 @@ the next gate runs the command again.
 | R9 | The commands run the tests the plan selects, and *run_selected* runs exactly the tests given in *{tests}* | Review |
 | R10 | Every suite and every unit test runs within its level's time budget — the plan's or the default — and a budget looser than the default states why | check_time_budget_gate · SUITE_OVER_BUDGET, TEST_OVER_BUDGET, MISSING_BUDGET_REASON |
 | R11 | Every suite's *run* runs its tests in parallel (e.g. *pytest -n auto*, Maven Surefire's *forkCount*), unless its test runner has no way to | Review |
+| R12 | The product builds on every change: the stack's *build* row's *run* packages it and exits 0 | check_stack_commands_gate · BUILD_FAILED |
 
 ## Not checkable
 

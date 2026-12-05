@@ -115,3 +115,17 @@ def test_a_failure_shows_the_tools_lines_before_the_runners_notice():
     many = "\n".join(f"line {n}" for n in range(1, 31))
     assert "the last 20 of 30 lines" in _tail(many) and "line 10\n" not in _tail(many)
     assert _tail("one line") == "one line" and _tail("") == "no output"
+
+
+def _with_build(run: str) -> dict:
+    stack = python_stack()
+    rows = [r for r in stack["areas"] if r["area"] != "build"]
+    stack["areas"] = [*rows, {"area": "build", "tool": "python", "version": "3", "run": run}]
+    return stack
+
+
+def test_a_product_that_cannot_be_built_is_reported(tmp_path):
+    """FB-17 of TBO-STUDIO: the in-process suites pass, the build does not."""
+    assert _rules(_built(tmp_path / "ok", _with_build("true"))) == []
+    failing = _with_build("exit 3")
+    assert _rules(_built(tmp_path / "broken", failing)) == ["BUILD_FAILED"]

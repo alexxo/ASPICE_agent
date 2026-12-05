@@ -143,6 +143,11 @@ def read_stack(config: ProductConfig) -> dict | None:
         for r in chosen
         if r["area"] in SCANS
     }
+    view["build"] = {  # how the product is packaged, when its row says how (FB-17)
+        r["tool"]: {k: r[k] for k in ("run", "tool", "version", "version_command") if k in r}
+        for r in chosen
+        if r["area"] == "build" and r.get("run")
+    }
     runners = {row["tool"]: row for row in chosen if row["area"] == "test_runner"}
     view["suites"] = {}
     levels: dict[str, list[str]] = {}
@@ -293,7 +298,9 @@ def run_command(
     for stale in [p for w in written for p in _matches(cwd, entry.get(w))]:
         stale.unlink(missing_ok=True)
     env = toolchain_env(config.root)
-    version_exit, version_output = _shell(entry["version_command"], cwd, env)
+    version_exit, version_output = (
+        _shell(entry["version_command"], cwd, env) if entry.get("version_command") else (0, "")
+    )
     seconds = None
     if selection is not None and selection["full"] is None and not selection["tests"]:
         exit_code, output = 0, "No test is traced to the change."

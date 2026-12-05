@@ -51,7 +51,7 @@ areas, and may add its own:
 | *static_analysis* | Deeper code checks (types, bugs), with *run* and *version_command* | yes | — |
 | *secrets_scanner* | Finds leaked secrets on every pull request, with *run*, *version_command*, its SARIF *results* and its *completed_exit_codes* (the exits of a finished scan: 0 when it found nothing, the others only when it found something; never one it also uses for an error) | no | — |
 | *dependencies_scanner* | Finds vulnerable dependencies on every pull request, with *run*, *version_command*, its SARIF *results* and its *completed_exit_codes* (the exits of a finished scan: 0 when it found nothing, the others only when it found something; never one it also uses for an error) | no | — |
-| *build* | How the product is packaged | yes | — |
+| *build* | How the product is packaged, with *run* — the command that packages it, run on every change (BUILD_FAILED) — whenever the product is packaged | yes | — |
 | *deployment* | How the product is delivered | yes | — |
 | *version_control* | Where the code and its history live | yes | GitHub |
 | *ci_cd* | What runs the gates on every push | yes | GitHub Actions |

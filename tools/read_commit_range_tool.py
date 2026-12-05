@@ -206,13 +206,20 @@ def message(root: Path, sha: str) -> str:
     return run.stdout if run.returncode == 0 else ""
 
 
-DROPS = re.compile(r"^Drops-check:[ \t]*(\S+)[ \t]+[—–-]+[ \t]*(\S.*)$", re.M)
+# the test's name may hold spaces (a vitest or jest name): it ends at the dash (FB-18)
+DROPS = re.compile(r"^Drops-check:[ \t]*(\S.*?)[ \t]+[—–-]+[ \t]*(\S.*)$", re.M)
 
 
 def drops(text: str) -> dict[str, str]:
     """test → reason, for each `Drops-check: <test> — <reason>` line of a commit
     message: a test that loses a check a retired behaviour made wrong (FB-96)."""
-    return {test: reason.strip() for test, reason in DROPS.findall(text)}
+    return {test_name(test): reason.strip() for test, reason in DROPS.findall(text)}
+
+
+def test_name(name: str) -> str:
+    """A test's name with its spaces normalised — runs of spaces, a non-breaking one, at
+    the ends — so a name a commit message gives matches the runner's (FB-18)."""
+    return " ".join(name.split())
 
 
 FIXTURES = re.compile(r"^Changes-fixture:[ \t]*(\S+)[ \t]+[—–-]+[ \t]*(\S.*)$", re.M)

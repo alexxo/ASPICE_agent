@@ -178,6 +178,7 @@ def _session(root, tmp_path, script, monkeypatch):
         "OPENAI_API_KEY=sk-test\n"
     )
     monkeypatch.setenv("QF_HOST_TOKEN", "reviewer-token")
+    monkeypatch.setattr(start_session_tool, "prove_coder", lambda config: {})  # its own tests
 
 
 def test_the_tester_never_sees_the_code_and_only_its_files_come_back(
@@ -384,3 +385,31 @@ def test_the_tester_is_told_where_its_components_requirements_are(built):
     files = told.split(" are in ")[1].rstrip(".").split()
     assert files and all((built / f).is_file() and f.endswith(".md") for f in files)
     assert start_session_tool._requirement_files(read_product_config(built), "nothing") == ""
+
+
+def test_a_coder_whose_work_fails_the_stack_exits_with_the_problem(
+    built, tmp_path, monkeypatch, capsys
+):
+    """FB-20 of Create_00: the launcher runs the stack's commands after the coder,
+    whatever the session could run itself."""
+    _session(built, tmp_path, CODER, monkeypatch)
+    proven = {"lint": "passed", "unit": "exit 1"}
+    monkeypatch.setattr(start_session_tool, "prove_coder", lambda config: proven)
+    env = (built / ".env").read_text().replace("{prompt}", "{prompt} " + str(built))
+    (built / ".env").write_text(env)
+    args = ["--session", "coder", "--component", "web-app", "--root", str(built)]
+    assert start_session_tool.main(args) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["proven_by_the_launcher"] == proven
+    assert "unit (exit 1)" in report["problem"]
+
+
+def test_the_launcher_proves_the_coders_work_with_the_stacks_commands(built):
+    from tools.read_product_config_tool import read_product_config
+
+    config = read_product_config(built)
+    assert set(start_session_tool.prove_coder(config).values()) == {"passed"}
+    (built / "src" / "web_app" / "signin_form.py").write_text(
+        "# @unit[signin-form]\nimport os\n\n\ndef run(value):\n    return value + 1\n"
+    )
+    assert start_session_tool.prove_coder(config)["lint"] == "exit 1"

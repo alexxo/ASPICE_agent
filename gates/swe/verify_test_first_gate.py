@@ -75,6 +75,7 @@ from tools.read_commit_range_tool import (  # noqa: E402
     fixture_changes,
     message,
     resolve_base,
+    test_name,
     uncommitted,
 )
 from tools.read_product_config_tool import ProductConfig  # noqa: E402
@@ -364,7 +365,7 @@ def _older(root: Path, commit: Commit, built: set[str]):
 
 def _base_name(result) -> str:
     """A result's test name without its parameters: test_x[1] and testX() are test_x, testX."""
-    return re.split(r"[\[(]", result.name, maxsplit=1)[0]
+    return test_name(re.split(r"[\[(]", result.name, maxsplit=1)[0])
 
 
 def _names(run, test_files: list[str], path: str) -> set[str] | None:
@@ -412,6 +413,21 @@ def _prose(path: str, text: str) -> set[int]:
     """The lines that change no behaviour: blank lines, comments and docstrings."""
     docs, _ = _python_parts(path, text)
     return docs | {i for i, line in enumerate(text.splitlines()) if PROSE.match(line)}
+
+
+def fixture_keeps_checks(root: Path, sha: str, path: str) -> bool:
+    """Whether a commit that changed a test file's code before its tests (a
+    Changes-fixture line) kept every check of every test the file had before it, and
+    removed none: then no test got weaker (FB-18 of Create_00). Only a Python file's
+    checks can be read; any other's are never known kept."""
+    before, after = file_at(root, f"{sha}^", path), file_at(root, sha, path)
+    if before is None or after is None or not path.endswith(".py"):
+        return False
+    for name in _defined_tests(path, before):
+        first, now = _checks(path, before, name), _checks(path, after, name)
+        if first is None or now is None or first - now:
+            return False
+    return True
 
 
 def _defined_tests(path: str, text: str) -> set[str]:

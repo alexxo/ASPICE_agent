@@ -210,7 +210,12 @@ commit that as the component's test-only commit, then run the gates (step 7,
 with `--component <id>`). A file it lists under `refused` never reached the
 product: tell the person, and start the session again. At stage 6, once every
 component's tests are committed, the same for the coder (`--session coder`):
-it works in the product; commit its work, then run the gates. A test the
+it works in the product; commit its work, then run the gates. After the
+coder's session the launcher runs the stack's checks and the unit suite itself
+(`proven_by_the_launcher` in its report); when one does not pass, it exits 1
+with the problem: start the coder again with the failing output as its
+`--findings`, and tell the person when its log shows it could not run the
+commands — its start line or its toolchain is missing one. A test the
 coder reports wrong goes back to a new tester session with the coder's
 report: `--findings .qf/sessions/coder-<id>.log`. When the tester's report
 names a test that loses a check, with the reason, its commit message carries

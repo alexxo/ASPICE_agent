@@ -67,3 +67,20 @@ def test_uncommitted_files_are_listed(tmp_path):
     (root / "src").mkdir()
     (root / "src" / "new.py").write_text("x = 1\n")
     assert uncommitted(root) == ["src/new.py"]
+
+
+def test_a_drops_check_line_names_a_test_with_spaces():
+    """FB-18 of TBO-STUDIO: a vitest or jest name holds spaces."""
+    from tools.read_commit_range_tool import drops
+
+    said = (
+        "test: the entry page\n\n"
+        "Drops-check: entry page  — the page moved\n"
+        "Drops-check: test_more — D16 retired it\n"
+        "Drops-check: a b - spaced\n"
+    )
+    assert drops(said) == {
+        "entry page": "the page moved",
+        "test_more": "D16 retired it",
+        "a b": "spaced",
+    }
