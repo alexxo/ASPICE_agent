@@ -12,14 +12,14 @@
   ],
   "properties": {
     "criticality": {
-      "description": "high: a fault can harm people, money, safety or the law; the approver_bot keeps to its modes and every red line is the person's. standard: any other product; in bot_decides_all, once checkpoints 1 to 3 are approved and current (stage 4 onward), it also decides the red lines of the later stages: a change of the architecture, a test weakened with a Drops-check reason, the reviewer agent's every request and the results (checkpoint 4) (D134-D136).",
+      "description": "high: a fault can harm people, money, safety or the law; the approver_bot keeps to its modes and every red line is the person's. standard: any other product; in bot_decides_all, once checkpoints 1 to 3 are approved and current (stage 4 onward), it also decides the technical red lines of the later stages: a change of the architecture, a test weakened with a reason its commit names, the reviewer agent's request on an irreversible or unverifiable change, and the results (checkpoint 4) while every requirement is achieved (D134-D136, D148 A). A question of the requirements is the person's on both.",
       "enum": [
         "high",
         "standard"
       ]
     },
     "approver_bot_allowed_modes": {
-      "description": "The modes the launcher offers at the start of each approver_bot session, and no other: person_decides (the approver_bot decides nothing), bot_proposes_person_decides (it posts its verdict with sources, the person approves), bot_decides_routine (it approves the routine person reviews: disagreements, open design questions, the reviewer agent's request on a meaning or the scope), bot_decides_all (on a standard product also the red lines of stage 4 onward). Never in its place, on any product: checkpoints 1 to 3 (diagrams, requirements, stack), the settings, the release (checkpoint 5); on a high product also the architecture, a weakened test and the results.",
+      "description": "The modes the launcher offers at the start of each approver_bot session, and no other: person_decides (the approver_bot decides nothing), bot_proposes_person_decides (it posts its verdict with sources, the person approves), bot_decides_routine (it approves the routine person reviews: disagreements, open design questions), bot_decides_all (on a standard product also the technical red lines of stage 4 onward). Never in its place, on any product: checkpoints 1 to 3 (diagrams, requirements, stack), the settings, the release (checkpoint 5), a question of the requirements, a change request; on a high product also the architecture, a weakened test and the results.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,

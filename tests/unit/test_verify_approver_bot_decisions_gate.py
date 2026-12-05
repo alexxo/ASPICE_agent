@@ -257,11 +257,27 @@ def test_on_standard_the_settings_stay_the_persons(product, tmp_path, monkeypatc
     assert _host_rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]
 
 
+def _report(root, *results):
+    """The tree's verification report, its software rows with these results."""
+    import json
+
+    from tools.read_product_config_tool import read_product_config as config_of
+    from tools.write_verification_report_tool import REPORT, report_dir
+
+    ignore = root / ".gitignore"  # as in a product: the kept runs never change the tree
+    ignore.write_text((ignore.read_text() if ignore.is_file() else "") + ".qf/\n")
+    folder = report_dir(config_of(root))
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [{"requirement": f"REQ-{i:04d}", "result": r} for i, r in enumerate(results, 1)]
+    (folder / REPORT).write_text(json.dumps({"software": rows}))
+
+
 @pytest.mark.parametrize(("checkpoint", "counts"), [(3, False), (4, True), (5, False)])
 def test_on_standard_it_decides_the_results_but_not_the_release(
     product, tmp_path, monkeypatch, checkpoint, counts
 ):
     head = git_head(_on_checkpoint_branch(_stage_4(product), checkpoint))
+    _report(product, "passed", "sealed")
     pull = pull_request(
         9, head, branch=f"checkpoint/{checkpoint}", files=["docs/notes.md"],
         reviews=[review(AGENT, head), decision(head, "bot_decides_all")],
@@ -291,3 +307,26 @@ def test_wider_rights_leave_the_person_what_no_commit_explains():
         "a test got weaker",
         "the reviewer agent asks a person (condition 4)",
     ]
+
+
+def test_a_requirement_not_achieved_stays_the_persons(product, tmp_path, monkeypatch):
+    """D148 A: results that show a requirement not met ask for a change of the
+    requirements, which is the person's."""
+    head = git_head(_on_checkpoint_branch(_stage_4(product), 4))
+    _report(product, "passed", "failed")
+    pull = pull_request(
+        9, head, branch="checkpoint/4", files=["docs/notes.md"],
+        reviews=[review(AGENT, head), decision(head, "bot_decides_all")],
+    )  # fmt: skip
+    assert "MISSING_PERSON_APPROVAL" in _host_rules(product, tmp_path, monkeypatch, pull, delivery)
+
+
+@pytest.mark.parametrize(("condition", "kept"), [(1, True), (2, True), (3, True), (4, False)])
+def test_a_question_of_the_requirements_is_never_the_bots(condition, kept):
+    """D148 A: a rating, a meaning or the scope is the person's even with wider rights."""
+    from types import SimpleNamespace
+
+    from gates.sup.verify_approver_bot_decisions_gate import red_lines
+
+    asked = SimpleNamespace(reasons=(), weakenings=(), proves=(), request={"condition": condition})
+    assert bool(red_lines(asked, None, wide=True)) is kept

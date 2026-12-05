@@ -165,36 +165,18 @@ def test_a_change_and_its_problem_name_each_other(product, tmp_path, monkeypatch
 # ── the closure (BP5, BP6) ─────────────────────────────────────────────────
 
 
-def closed(number, *said):
-    return issue(number, CR, change(number, status="closed"), state="closed", comments=said)
+def closed(number):
+    return issue(number, CR, change(number, status="closed"), state="closed")
 
 
-def test_a_closed_change_is_built_on_main_and_confirmed(product, tmp_path, monkeypatch):
+def test_a_closed_change_is_built_on_main(product, tmp_path, monkeypatch):
+    """No confirmation per change: the release acceptance confirms it (D147 D)."""
     build(product, 20, branch=None)  # merged: on main
     propose_release(product)
-    confirmed = comment(REPORTER, "/confirm-change")
-    host(
-        product,
-        tmp_path,
-        monkeypatch,
-        closed(20, confirmed),
-        closed(21, confirmed),  # nothing on main names it
-        closed(22),
-    )
+    host(product, tmp_path, monkeypatch, closed(20), closed(21))  # nothing names #21
     assert rules(verify_change_closure_gate, product) == [
         ("CLOSED_WITHOUT_IMPLEMENTATION", "#21"),
-        ("CLOSED_WITHOUT_IMPLEMENTATION", "#22"),
-        ("MISSING_CHANGE_CONFIRMATION", "#22"),
     ]
-
-
-def test_only_the_initiator_confirms_and_only_after_the_last_commit(product, tmp_path, monkeypatch):
-    build(product, 20, branch=None)
-    propose_release(product)
-    host(product, tmp_path, monkeypatch, closed(20, comment(PERSON, "/confirm-change")))
-    assert rules(verify_change_closure_gate, product) == [("MISSING_CHANGE_CONFIRMATION", "#20")]
-    host(product, tmp_path, monkeypatch, closed(20, comment(REPORTER, "/confirm-change", BEFORE)))
-    assert rules(verify_change_closure_gate, product) == [("MISSING_CHANGE_CONFIRMATION", "#20")]
 
 
 def test_the_release_report_lists_the_changes(product, tmp_path, monkeypatch):

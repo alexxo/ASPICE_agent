@@ -63,7 +63,11 @@ line: the architecture, the settings (`qf.yaml`, `.gitmodules`,
 `approver_bot_config.yaml`), a weakened test, the results, the release, or a
 critical requirement. When unsure, leave it out: the person decides. (On a
 product of criticality standard, from stage 4 on, an approver_bot in
-bot_decides_all answers any choice; mark them all the same way.)
+bot_decides_all answers any choice handed to it.) Never hand it a question of
+the requirements, the stack or what is wanted — a requirement that cannot be
+met as written, contradicts another or is missing: print that card without
+`--approver-bot-wait`, so the person answers it; such a change re-enters as a
+change request at stage 13, the person's (D148 A).
 
 - Exit 3: the approver_bot decided in the person's place. Show the card as it
   is; the last line, `Decided: N`, is the answer — record it as you would
@@ -399,8 +403,13 @@ on, its size, and the problem that caused it if one did. Then ask a person in
 issue (approve: comment `/approve-change`; reject: comment why) — never give
 it, and build nothing before it. The approved change re-enters the flow at stage 1 as a new or
 amended wish, and every commit that builds it names `#<n>`. Once its last
-commit is on the main branch, set the status to implemented and ask the
-initiator for `/confirm-change`; then close the issue.
+commit is on the main branch, set the status to implemented. The change is
+confirmed when the person accepts the release that implements it (D147 D): in
+the release pull request's description, list each implemented change request
+— `#<n>`, its *what*, the validation scenarios of its wishes and their results
+— and mention every initiator who is not the architect (`@login`), asking them
+to object before the merge. Once the release is merged, close those issues.
+Change requests are never the approver_bot's.
 
 ## 7. Gates and retries
 

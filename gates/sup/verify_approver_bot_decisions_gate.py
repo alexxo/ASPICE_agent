@@ -14,23 +14,27 @@ head approves it and carries a valid decision record — a fenced
 verdict approve and the records it rests on — and its mode reaches what the
 pull request asks a person for:
 
-- bot_decides_routine: the routine questions of what is wanted — reviewer
-  findings closed without a change, open questions of a design's stories, the
-  reviewer agent's request about a meaning (condition 2) or the scope
-  (condition 3);
+- bot_decides_routine: the routine questions — reviewer findings closed
+  without a change, open questions of a design's stories;
 - bot_decides_all: the same; on a product of criticality standard, from stage
-  4 on — checkpoints 1 to 3 approved and current — also the red lines of the
-  later stages: a change of the architecture, a test weakened with a reason
-  its commit names (Drops-check, a fixture line), the reviewer agent's every
-  request and the results of software verification (checkpoint 4) (D134-D136).
+  4 on — checkpoints 1 to 3 approved and current — also the technical red
+  lines of the later stages: a change of the architecture, a test weakened
+  with a reason its commit names (Drops-check, a fixture line), the reviewer
+  agent's request because a change cannot be undone or cannot be verified
+  (conditions 4, 5), and the results of software verification (checkpoint 4)
+  while every requirement is achieved (D134-D136, D148 A).
 
 Never, whatever the mode or the criticality: the checkpoint decisions 1 to 3
 (diagrams, requirements, stack: the person's own review, D135 A); a change of
 the product's settings (qf.yaml, .gitmodules, approver_bot_config.yaml); the
-release (checkpoint 5). Never on a product of criticality high, nor before
-stage 4: a change of the architecture; a weakened test; the results
-(checkpoint 4); the reviewer agent's request because a rating looks too low,
-it cannot be undone or it cannot be verified (conditions 1, 4, 5). Nor once a person
+release (checkpoint 5); a question of the requirements — the reviewer agent's
+request because a rating looks too low (condition 1), about a meaning
+(condition 2) or the scope (condition 3), and results that show a requirement
+not achieved — for a requirement that must change is the person's (D148 A).
+Never on a product of criticality high, nor before stage 4: a change of the
+architecture; a weakened test; the results (checkpoint 4); the reviewer
+agent's request because a change cannot be undone or cannot be verified
+(conditions 4, 5). Nor once a person
 commented /approver_bot-ask-me (they decide it themselves) or
 /approver_bot-overrule (they took its decision back) on the pull request. A
 mode the configuration
@@ -89,7 +93,10 @@ ALL = "bot_decides_all"
 DECIDING = (ROUTINE, ALL)
 ASK_ME = "/approver_bot-ask-me"
 OVERRULE = "/approver_bot-overrule"
-ROUTINE_CONDITIONS = {2, 3}  # the reviewer agent's request: a meaning, the scope
+# the reviewer agent's request a standard product's approver_bot may decide: an
+# irreversible change, an unverifiable one; a rating (1), a meaning (2) or the scope
+# (3) is a question of the requirements, always the person's (D148 A)
+WIDE_CONDITIONS = {4, 5}
 WIDE_CHECKPOINTS = {4}  # results: the approver_bot's only in the wider rights (D136 A)
 OWN = ((1, "diagrams"), (2, "requirements"), (3, "stack"))  # the person's own review
 
@@ -129,9 +136,26 @@ def red_lines(review, checkpoint: int | None, wide: bool = False) -> list[str]:
     if review.proves and not wide:
         found.append("it brings the results (checkpoint 4)")
     request = review.request
-    if request and request.get("condition") not in ROUTINE_CONDITIONS and not wide:
-        found.append(f"the reviewer agent asks a person (condition {request.get('condition')})")
+    condition = request.get("condition") if request else None
+    if request and not (wide and condition in WIDE_CONDITIONS):
+        found.append(f"the reviewer agent asks a person (condition {condition})")
     return found
+
+
+def not_achieved(config: ProductConfig) -> list[str]:
+    """The requirements the tree's verification report shows not passed — a
+    requirement that cannot be met as written, the person's — or ["the verification
+    report"] when the tree has none yet."""
+    import json
+
+    from tools.write_verification_report_tool import REPORT, report_dir
+
+    folder = report_dir(config)
+    report = folder / REPORT if folder else None
+    if report is None or not report.is_file():
+        return ["the verification report (none for this tree)"]
+    rows = json.loads(report.read_text()).get("software", [])
+    return [r["requirement"] for r in rows if r["result"] not in ("passed", "sealed")]
 
 
 def taken_over(review, checkpoint: int | None) -> list[str]:
@@ -214,6 +238,11 @@ def stands_in(
     else:  # it keeps the rights it was merged with: the open pull request was checked then
         wide = record["mode"] == ALL
     lines = red_lines(review, checkpoint, wide)
+    proves = checkpoint == 4 or bool(review is not None and review.proves)
+    if wide and proves and not pull.merged:
+        missed = not_achieved(config)
+        if missed:  # a requirement that must change is the person's (D148 A)
+            lines.append(f"requirements not achieved: {', '.join(missed)}")
     if lines:
         return False, "; ".join(lines)
     if not _reaches(record["mode"], checkpoint):

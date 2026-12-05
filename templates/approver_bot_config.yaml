@@ -16,7 +16,7 @@ criticality: high
 # Start with the first two; add a deciding mode once its proposals match yours.
 #   person_decides               it decides nothing (always offered)
 #   bot_proposes_person_decides  it posts its verdict with the records; you approve
-#   bot_decides_routine          it decides the routine questions of what is wanted
+#   bot_decides_routine          it decides the routine questions (disputes, design gaps)
 #   bot_decides_all              on standard: also the red lines of stage 4 on
 approver_bot_allowed_modes:
   - person_decides

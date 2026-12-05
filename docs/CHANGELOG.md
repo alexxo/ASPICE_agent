@@ -37,7 +37,7 @@ checking whether it is still current.
 
 ## [5.12.0] - 2026-12-05
 
-Every CI run tells how long the tests took; the stack's build runs on every change; a Drops-check line can name a test with spaces; the launcher proves a coder's work.
+Every CI run tells how long the tests took; the stack's build runs on every change; the launcher proves a coder's work; the release confirms change requests; what is wanted is never the approver_bot's.
 
 ### Migration
 
@@ -45,6 +45,7 @@ Every CI run tells how long the tests took; the stack's build runs on every chan
 |---|---|---|
 | Move the framework pin to this release | the product | required |
 | Add the steps *Restore the test-time history*, *Test time* and *Keep the test-time history* to `.github/workflows/quality_gates.yml` as `templates/github/quality_gates.yml` has them, and `id: gates` on *Quality gates* | the product's CI file, in the pin's pull request | required (verify_required_checks_gate: the CI file keeps the template's framework steps) |
+| None for change requests: `/confirm-change` is no longer asked; close an implemented change request once the release that implements it is merged | the product's change-request issues | — |
 | When the product is packaged, give the stack's *build* row a `run` (the command that packages it): it now runs on every change | `docs/architecture/stack.yaml` | optional (a build row without `run` runs nothing) |
 
 ### Added
@@ -56,6 +57,9 @@ Every CI run tells how long the tests took; the stack's build runs on every chan
 ### Fixed
 
 - **A Drops-check line can name a test with spaces** (`tools/read_commit_range_tool.py`, `gates/swe/verify_test_first_gate.py`, D141 A). The name ends at the dash, and names are compared with their spaces normalised (runs of spaces, a non-breaking one, the ends), so a changed vitest or jest test of a built unit can pass. Origin: FB-18 (TBO-STUDIO), #40.
+- **The release confirms a change** (`gates/sup/verify_change_closure_gate.py`, `skills/sup/manage_changes_skill`, D147 D). A change request is confirmed by the person's acceptance of the release that implements it (checkpoint 5), the first point where they can try it: its pull request lists each change with its validation scenarios and their results, and mentions every other initiator, who may object before the merge. `/confirm-change` and MISSING_CHANGE_CONFIRMATION are gone; with them the question of whose account confirms (FB-22, D146 A, overtaken by D147). Change requests are never the approver_bot's (FB-23). Origin: FB-22 and FB-23 (Create_00_Input_excel), #42, #43.
+- **What is wanted is never the approver_bot's** (`gates/sup/verify_approver_bot_decisions_gate.py`, `agent/run_approver_bot_agent.md`, `agent/run_aspice_agent.md`, D148 A). A question of the requirements — the reviewer agent's request because a rating looks too low (condition 1), about a meaning (2) or the scope (3), and results that show a requirement not achieved — stays the person's in every mode and criticality: such a requirement must change, which is the person's. `bot_decides_routine` no longer decides conditions 2 and 3; on a standard product `bot_decides_all` keeps the technical red lines only (an architecture change, a declared weakening, conditions 4 and 5, the results while every requirement is achieved). The orchestrator never hands the approver_bot a choice about the requirements, the stack or what is wanted. Origin: internal (Alex).
+- **The approver_bot's runbook names both reasons it may decide** (`agent/run_approver_bot_agent.md`, D145 A): a weakening with a `Drops-check:` or a `Changes-fixture:` line, as the gate counts them; a consistency test keeps the two in step. Origin: FB-21 (Create_00_Input_excel), #41.
 - **A Changes-fixture line counts as a weakened test only when a check is lost** (`tools/classify_pull_request_tool.py`, D143 A). When every test the file had keeps its checks (Python files), the fixture change needs no person; other languages' fixture changes stay a weakening. Origin: FB-18 (Create_00_Input_excel), #38.
 
 ## [5.11.0] - 2026-12-04

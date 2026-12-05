@@ -564,9 +564,14 @@ def coder(
         f"{_instructions(PROMPTS['coder'])}"
     )
     output, code = _run(command(prompt), config.root, toolchain_env(config.root, env))
-    result = Result("coder", output, code)
-    result.proven = prove_coder(config)
-    failing = [f"{name} ({why})" for name, why in result.proven.items() if why != "passed"]
+    return Result("coder", output, code)
+
+
+def _proven(result: Result, proven: dict[str, str]) -> None:
+    """The launcher's own run of the stack after a coder session, and the problem
+    when one command does not pass (FB-20 of Create_00)."""
+    result.proven = proven
+    failing = [f"{name} ({why})" for name, why in proven.items() if why != "passed"]
     if failing:
         result.problem = (
             "the coder's work does not pass the stack's commands, run by the launcher after "
@@ -574,7 +579,6 @@ def coder(
             "its start line misses a command (QF_COMMAND_TO_START_CODER_SESSION) or the "
             "toolchain is not on its path (QF_PATH_TO_PRODUCT_TOOLCHAIN)"
         )
-    return result
 
 
 def prove_coder(config: ProductConfig) -> dict[str, str]:
@@ -652,6 +656,8 @@ def main(argv: list[str] | None = None) -> int:
     except (SessionError, ConfigError) as err:
         print(str(err), file=sys.stderr)
         return 2
+    if args.session == "coder":  # in main: the run-alone gates are found by name
+        _proven(result, prove_coder(read_product_config(args.root)))
     name = args.session if args.session == "clarify" else f"{args.session}-{args.component}"
     report = {
         "session": result.session,

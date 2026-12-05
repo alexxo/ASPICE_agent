@@ -16,7 +16,8 @@
 #
 # From the quality assurance stage on, the gates read the code host — pull
 # requests, their reviews and checks, issues — with the token every run has
-# (QF_HOST_TOKEN is github.token, with the read permissions below); no secret
+# (QF_HOST_TOKEN is github.token, with the read permissions below, given to
+# every step that runs a framework command); no secret
 # and no host setting is needed. A submitted or dismissed review runs the gates
 # again, so a pull request a person must review turns green once they approve
 # it (seal 4). release.yml tags an accepted release after its merge.
@@ -57,7 +58,8 @@
 # base branch: the job checks out the whole history, passes the base as QF_BASE,
 # and installs the product's toolchain before the gates run. The verification
 # report of the tree is written first — every suite runs once and the gates
-# reuse the runs — shown as the run's summary and kept as an artifact.
+# reuse the runs — shown as the run's summary and kept as an artifact. The runs
+# are kept for the commit too, so a review on an unchanged head reuses them.
 #
 # Every suite runs every test on every change (decision 32 of the unit stages),
 # within the time budget of its level (check_time_budget_gate). A run can be
@@ -116,6 +118,38 @@ jobs:
       - name: Install the product's toolchain
         run: echo "Install the tools the stack lists." >&2
 
+      # A review submitted on a head already checked runs the gates again on the
+      # same tree: the runs kept for this commit (.qf/runs, run_stack_commands_tool)
+      # are restored, so the suites and checks do not run twice, and every gate
+      # still decides. A new commit has no kept suite runs, and the main branch's
+      # run checks its own commit afresh (FB-92).
+      - name: Restore the runs kept for this commit
+        id: kept-runs
+        uses: actions/cache/restore@v4
+        with:
+          path: .qf/runs
+          key: qf-runs-${{ github.sha }}
+
+      # A new commit still finds the red runs of the pull request's earlier
+      # commits (verify_test_first_gate, .qf/runs/commit-<sha>): a commit never
+      # changes, so its red run stays true; only the new test commits run (D125).
+      - name: Restore the red runs of earlier commits
+        id: red-runs
+        if: steps.kept-runs.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .qf/runs/commit-*
+          key: qf-red-runs-${{ github.sha }}
+          restore-keys: qf-red-runs-
+
+      # The recent green runs' suite times on main, for the test-time line (D137 A).
+      - name: Restore the test-time history
+        uses: actions/cache/restore@v4
+        with:
+          path: .qf/test_times.json
+          key: qf-test-times-${{ github.run_id }}
+          restore-keys: qf-test-times-
+
       - name: "Crossing sign: wait, the gates are running"
         if: github.event.pull_request
         env:
@@ -134,12 +168,46 @@ jobs:
         run: python .framework/tools/post_checkpoint_review_tool.py --root . --pull-request "${{ github.event.pull_request.number }}"
 
       - name: Quality gates
+        id: gates
         env:
           QF_HOST_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           mkdir -p .qf
           python .framework/agent/resolve_stage_tool.py --root . --check | tee .qf/stage.json
+
+      # One line per suite: its time, its budget, the median of the recent green
+      # runs on main and its slowest tests, on this run's summary page; the agent
+      # tells the person (D137-D140). Recorded on the main branch's green runs.
+      - name: Test time
+        if: always()
+        env:
+          QF_HOST_TOKEN: ${{ github.token }}
+        run: |
+          keep=""
+          if [ "${{ github.event_name }}" = push ] && [ "${{ steps.gates.outcome }}" = success ]; then keep=--record; fi
+          python .framework/tools/report_test_time_tool.py --root . $keep || true
+
+      - name: Keep the test-time history
+        if: always() && github.event_name == 'push' && steps.gates.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .qf/test_times.json
+          key: qf-test-times-${{ github.run_id }}
+
+      - name: Keep the runs for this commit
+        if: always() && steps.kept-runs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .qf/runs
+          key: qf-runs-${{ github.sha }}
+
+      - name: Keep the red runs for later commits
+        if: always() && steps.kept-runs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .qf/runs/commit-*
+          key: qf-red-runs-${{ github.sha }}
 
       - name: "Crossing sign: wait, or ready to merge"
         if: always() && github.event.pull_request

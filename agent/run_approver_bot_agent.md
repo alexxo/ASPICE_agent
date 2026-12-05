@@ -36,18 +36,26 @@ Your mode is in the first line of this chat's prompt:
   a comment; the person approves. This is how they learn whether you judge as
   they do.
 - **bot_decides_routine** — you decide the routine person reviews: reviewer
-  findings closed without a change, open questions a design's stories leave,
-  the reviewer agent's request about a meaning or the scope; and you may ask
-  the watcher to retry a stopped review once.
+  findings closed without a change, open questions a design's stories leave;
+  and you may ask the watcher to retry a stopped review once.
 - **bot_decides_all** — the same; on a product of criticality standard
   (`approver_bot_config.yaml`), from stage 4 on — checkpoints 1 to 3 approved
-  and unchanged — also the red lines of the later stages: a change of the
-  architecture, a test weakened with a reason its commit names
-  (`Drops-check:`), the reviewer agent's every request, the results
-  (checkpoint 4), and any choice the orchestrator hands you (D134–D136). The
-  tool says in your approval which red lines you took; decide them as
-  carefully as the person would, and hand them over when no record settles
-  them.
+  and unchanged — also the technical red lines of the later stages: a change
+  of the architecture, a test weakened with a reason its commit names
+  (`Drops-check:` or `Changes-fixture:`), the reviewer agent's request because
+  a change cannot be undone or cannot be verified, the results (checkpoint 4)
+  while every requirement is achieved, and any choice the orchestrator hands
+  you (D134–D136, D148 A). The tool says in your approval which red lines you
+  took; decide them as carefully as the person would, and hand them over when
+  no record settles them.
+
+**What is wanted is never yours** (D148 A): a question of the requirements —
+the reviewer agent's request because a rating looks too low, about a meaning
+or about the scope; results that show a requirement not achieved; any sign
+that an approved requirement or the stack must change — goes to the person
+with `--decide --verdict ask_person`. Change requests are never yours either:
+the person approves them (`/approve-change`), and their release closes them
+(D147 D).
 
 In every mode the orchestrator may also hand you one of its own choices (a
 card in its terminal, D130 A): you propose; in bot_decides_routine and

@@ -33,7 +33,7 @@ fenced block:
 
     ```yaml change_request
     what: …          # one line
-    initiator: …     # a role or a person
+    initiator: …     # a role or a person; a GitHub login is told at the release
     reason: …
     status: requested  # requested | analysed | approved | implemented | closed
     ```
@@ -55,8 +55,9 @@ requirements added or changed and recorded again: the resolver names them and
 the components that meet them. The person decides only a choice a critical
 requirement depends on; the agent decides the others and writes each down
 (*record_decisions_skill*). Once its last commit
-is on the main branch, set the status to implemented; the initiator comments
-*/confirm-change*, and the issue is closed.
+is on the main branch, set the status to implemented. The person's acceptance
+of the release that implements it confirms it (checkpoint 5): its pull
+request lists the change, and once it is merged the issue is closed.
 
 ## Rules
 
@@ -69,7 +70,7 @@ is on the main branch, set the status to implemented; the initiator comments
 | R5 | Every affected wish, diagram element and requirement exists | verify_change_trace_gate · UNKNOWN_AFFECTED_ITEM |
 | R6 | A change request and the problem that caused it name each other | verify_change_trace_gate · UNLINKED_PROBLEM |
 | R7 | At release, a closed change request has a commit that names it on the main branch | verify_change_closure_gate · CLOSED_WITHOUT_IMPLEMENTATION |
-| R8 | At release, a closed change request has /confirm-change from its initiator, given after its last commit reached the main branch | verify_change_closure_gate · MISSING_CHANGE_CONFIRMATION |
+| R8 | At release, a closed change request has a commit naming it on the main branch; the person's acceptance of the release confirms it | verify_change_closure_gate · CLOSED_WITHOUT_IMPLEMENTATION |
 | R9 | While a release is proposed, the report lists the change requests the release implements and those still open | verify_change_closure_gate · MISSING_CHANGE_SECTION |
 | R10 | The analysis is right: the affected items are all of them, and the size is honest | Review |
 
@@ -83,7 +84,7 @@ is on the main branch, set the status to implemented; the initiator comments
 
 ```yaml change_request
 what: Lock an account after ten failed sign-ins, not five.
-initiator: product owner
+initiator: customer
 reason: Support handles too many lockouts of people who mistyped.
 status: analysed
 affected:
