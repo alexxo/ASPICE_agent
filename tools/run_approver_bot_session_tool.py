@@ -263,8 +263,11 @@ def run(
     token = approver_bot_token(home)
     memory_ready(config, bot)
     same_model(bot, mode, command, values, out)
-    framework = config.framework_dir.relative_to(config.root).as_posix()
-    prompt = f"Follow {framework}/agent/run_approver_bot_agent.md. Your mode: {mode}."
+    framework = config.framework_dir.resolve().as_posix()  # its allowlist needs it in full
+    prompt = (
+        f"Follow {framework}/agent/run_approver_bot_agent.md. <framework> is {framework}: "
+        f"write it in full in every command. Your mode: {mode}."
+    )
     base = {**(os.environ if env is None else env), **values}
     base = labelled(base, "approver_bot", None, config.root)
     argv = command(prompt)
@@ -533,8 +536,12 @@ def _mode() -> str:
 
 def next_items(config: ProductConfig, host, repo: str) -> list[dict]:
     """What waits for the approver_bot: stopped reviews, then pull requests whose sign
-    waits for a person and whose head it has not decided."""
-    from tools.watch_reviews_tool import waits_for_person
+    waits for a person alone and whose head it has not decided (D150 A): the reviewer
+    agent approved the head, and for a pull request bringing the results, CI's
+    checkpoint-4 comment names the head — before that there is nothing to decide."""
+    from tools.post_checkpoint_review_tool import MARK as RESULTS
+    from tools.read_approvals_tool import checkpoint_of
+    from tools.watch_reviews_tool import WAITS_FOR_REVIEWER, waits_for_person
 
     items = _waiting_choices(config, time.time())  # the orchestrator waits on these
     items += _overruled_choices(config)
@@ -556,10 +563,17 @@ def next_items(config: ProductConfig, host, repo: str) -> list[dict]:
         if commands[ASK_ME]:
             continue  # the person decides it themselves
         sign = host.merge_sign(repo, pull.head) or ""
-        if not waits_for_person(sign):
+        if not waits_for_person(sign) or WAITS_FOR_REVIEWER in sign:
             continue
         if any(r.author == account and r.commit == pull.head for r in pull.reviews):
             continue
+        agents = set(config.review_agents)
+        if not any(r.author in agents and r.commit == pull.head for r in pull.approvals()):
+            continue  # the reviewer agent has not approved this head yet
+        results = checkpoint_of(pull.branch) == 4 or "results" in sign
+        stamp = f"<!-- head: {pull.head} "
+        if results and not any(n.bot and RESULTS in n.body and stamp in n.body for n in pull.notes):
+            continue  # CI has not posted the results of this head yet
         items.append(
             {
                 "kind": "decision",

@@ -35,6 +35,21 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.12.1] - 2026-12-05
+
+The approver_bot runs its runbook's commands from its first session, and is served a pull request only once it is ready for a person.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Move the framework pin to this release, then restart the approver_bot window | the product | optional |
+
+### Fixed
+
+- **The approver_bot writes the framework's full path** (`tools/run_approver_bot_session_tool.py`, `agent/run_approver_bot_agent.md`, D149 A). The launcher's prompt named `.framework` relative, while the session's rights match only the full path, so a session that wrote it as given was refused at its first command; the prompt now names the absolute path and says to write it in full. Origin: FB-24 (Create_00_Input_excel), #44.
+- **A pull request reaches the approver_bot only once ready for a person** (`next_items`, D150 A). It was served as soon as the sign waited for a person, also while it still waited for the reviewer agent and before CI had posted the results, so it handed back results it may decide and marked the head handled. Now it is served once the reviewer agent approved the head, and with the results once CI's checkpoint-4 comment names the head; the runbook says the results are in that comment. Origin: FB-25 (Create_00_Input_excel), #45.
+
 ## [5.12.0] - 2026-12-05
 
 Every CI run tells how long the tests took; the stack's build runs on every change; the launcher proves a coder's work; the release confirms change requests; what is wanted is never the approver_bot's.

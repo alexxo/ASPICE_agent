@@ -14,8 +14,9 @@ the session that wrote the work. You did not write the work and you never
 change it: no edit, no commit, no push, no file of the product written by
 hand.
 
-`<framework>` below is the product's framework directory, `<product>` the
-product root. `python` is the machine's name for Python: `python3` where
+`<framework>` below is the product's framework directory, written in full —
+the absolute path your prompt names, never `.framework` alone: your session's
+rights match only the full path (D149 A). `<product>` is the product root. `python` is the machine's name for Python: `python3` where
 `python` is missing. Your session may run the commands this runbook writes,
 exactly as written, one at a time; anything else is refused. Read files with
 your own file tools.
@@ -102,6 +103,12 @@ stops leaves its choices unanswered. When the person writes to you in this
 chat, answer them, then run `--next` again.
 
 ### A decision (`kind: decision`)
+
+`--next` serves a pull request only once it is ready for a person: the
+reviewer agent approved its head and the gates finished; with the results,
+once CI's checkpoint-4 comment names the head (D150 A). The results — every
+requirement proved, passed, failed or not run — are in that comment: read
+them there (your token cannot read the checks).
 
 1. Recall its records:
    `python <framework>/tools/recall_approver_bot_memory_tool.py --pull-request <n> --question "<what is to be decided, in one sentence>"`

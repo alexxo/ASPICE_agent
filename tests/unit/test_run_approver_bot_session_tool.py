@@ -146,7 +146,9 @@ def test_the_chat_gets_the_chosen_mode_its_token_and_its_label(product, tmp_path
     code, started, _ = _launch(product, _home(tmp_path), ["2"], [Chat()])
     argv, env = started[0]
     assert code == 0
-    assert argv == ["claude", "Follow .framework/agent/run_approver_bot_agent.md. "
+    framework = (product / ".framework").resolve().as_posix()
+    assert argv == ["claude", f"Follow {framework}/agent/run_approver_bot_agent.md. "
+                    f"<framework> is {framework}: write it in full in every command. "
                     "Your mode: bot_proposes_person_decides."]  # fmt: skip
     assert env[MODE_ENV] == "bot_proposes_person_decides"
     assert env["QF_HOST_TOKEN"] == env["GH_TOKEN"] == "tok"
@@ -297,6 +299,23 @@ def test_what_waits_lists_stops_and_pull_requests_for_a_person(product, tmp_path
         ("stopped_review", 21),
         ("decision", 1),
     ]
+
+
+def test_a_pull_request_is_served_only_once_ready_for_the_person(product, tmp_path):
+    """FB-25 of Create_00: not before the reviewer agent approved the head, and with
+    the results not before CI's checkpoint-4 comment names the head (D150 A)."""
+    from tools.post_checkpoint_review_tool import MARK
+
+    head = git_head(with_bot(product))
+    unreviewed = pull_request(1, head)
+    results = pull_request(2, head, branch="checkpoint/4", reviews=[review(AGENT, head)])
+    posted = note(f"{MARK}\n<!-- head: {head} items: x -->\nresults", "2026-12-05T04:47:32Z")
+    ready = pull_request(3, head, branch="checkpoint/4", reviews=[review(AGENT, head)],
+                         notes=[posted])  # fmt: skip
+    pulls = [unreviewed, results, ready]
+    host = FileHost(write_host(tmp_path / "h.json", pulls=pulls, signs={head: READY}))
+    items = next_items(read_product_config(product), host, HOST_REPO)
+    assert [i.get("pull_request") for i in items if i["kind"] == "decision"] == [3]
 
 
 def test_an_overrule_reaches_the_approver_bots_memory(product, tmp_path):
