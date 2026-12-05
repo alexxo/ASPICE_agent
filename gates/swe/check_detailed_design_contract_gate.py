@@ -8,7 +8,8 @@ same component and are the structure diagram's edges, both ways; ranges are not
 upside down; and once a unit calls another, <component>.sequence.json shows every
 call as a message, has only units as participants, and no message that is
 neither a call nor the reply to one. The environment variables declared with the
-design (qf.yaml paths.env_variables_file, when it exists) follow env_variable.v1,
+design (quality_framework_config.yaml paths.env_variables_file, when it exists) follow
+env_variable.v1,
 each name once.
 
     python gates/swe/check_detailed_design_contract_gate.py [--root PRODUCT]

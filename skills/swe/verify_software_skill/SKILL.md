@@ -13,7 +13,7 @@ description: "Rules for software verification (SWE.6): the software section of t
 ## What it governs
 
 The tests of the whole software against every requirement of both levels.
-They live in *qf.yaml paths.software_tests_dir*, in files matching the
+They live in *quality_framework_config.yaml paths.software_tests_dir*, in files matching the
 *test_files* of the plan's software-level suites. The bridge tester writes them, the measurements and the
 plan's software section; the coder then changes the code until they pass and
 never touches a test.

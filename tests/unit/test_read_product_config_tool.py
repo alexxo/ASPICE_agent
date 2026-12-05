@@ -1,4 +1,4 @@
-"""tools/read_product_config_tool.py — reads and validates the product's qf.yaml."""
+"""tools/read_product_config_tool.py — reads and validates quality_framework_config.yaml."""
 
 import shutil
 
@@ -9,7 +9,10 @@ from tools.read_product_config_tool import ConfigError, read_product_config
 
 @pytest.fixture
 def product(tmp_path, repo_root):
-    shutil.copy(repo_root / "contracts/examples/qf/valid/qf.yaml", tmp_path / "qf.yaml")
+    shutil.copy(
+        repo_root / "contracts/examples/qf/valid/quality_framework_config.yaml",
+        tmp_path / "quality_framework_config.yaml",
+    )
     return tmp_path
 
 
@@ -71,16 +74,30 @@ def test_missing_qf_yaml_is_an_error(tmp_path):
     assert err.value.rule == "MISSING_CONFIG"
 
 
+def test_a_product_still_on_qf_yaml_is_told_the_new_name(tmp_path):
+    (tmp_path / "qf.yaml").write_text("contract: qf.v1\n")
+    with pytest.raises(ConfigError) as err:
+        read_product_config(tmp_path)
+    assert err.value.rule == "MISSING_CONFIG"
+    assert "git mv qf.yaml quality_framework_config.yaml" in err.value.message
+
+
 def test_unreadable_qf_yaml_gives_the_line(product):
-    (product / "qf.yaml").write_text("contract: qf.v1\npaths: [unclosed\n", encoding="utf-8")
+    (product / "quality_framework_config.yaml").write_text(
+        "contract: qf.v1\npaths: [unclosed\n", encoding="utf-8"
+    )
     with pytest.raises(ConfigError) as err:
         read_product_config(product)
     assert (err.value.rule, err.value.line) == ("INVALID_CONFIG", 2)
 
 
 def test_qf_yaml_breaking_its_contract_is_an_error(product):
-    text = (product / "qf.yaml").read_text().replace("  wishes_file: docs/wishes.md\n", "")
-    (product / "qf.yaml").write_text(text, encoding="utf-8")
+    text = (
+        (product / "quality_framework_config.yaml")
+        .read_text()
+        .replace("  wishes_file: docs/wishes.md\n", "")
+    )
+    (product / "quality_framework_config.yaml").write_text(text, encoding="utf-8")
     with pytest.raises(ConfigError) as err:
         read_product_config(product)
     assert err.value.rule == "INVALID_CONFIG"
@@ -91,4 +108,4 @@ def test_an_error_becomes_a_finding(tmp_path):
     with pytest.raises(ConfigError) as err:
         read_product_config(tmp_path)
     finding = err.value.to_finding()
-    assert (finding.rule, finding.file) == ("MISSING_CONFIG", "qf.yaml")
+    assert (finding.rule, finding.file) == ("MISSING_CONFIG", "quality_framework_config.yaml")

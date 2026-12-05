@@ -8,7 +8,7 @@
 # blocks the next release until an urgent approver accepts the change after the
 # fact (/accept-delivery on its non-conformance issue).
 #
-# The framework is the product's git submodule at qf.yaml paths.framework_dir
+# The framework is the product's git submodule at quality_framework_config.yaml paths.framework_dir
 # (.framework here), pinned to a released commit: the version the gates run at
 # changes only through a pull request of the product, and
 # verify_framework_integrity_gate checks the pin. If the framework repository is
@@ -26,7 +26,7 @@
 # verification (checkpoint 4), or asks a question of what is wanted
 # (classify_pull_request_tool) — and the reviewer agent has approved its head,
 # the run posts the checkpoint-4 review as a comment on it, after the
-# verification report, mentioning qf.yaml review.people: the questions in
+# verification report, mentioning quality_framework_config.yaml review.people: the questions in
 # plain words, each with a pair of boxes. The person ticks them, then approves
 # (pull-requests: write, for that comment).
 #
@@ -48,7 +48,7 @@
 # fails on the always-on gates, which guard every change whatever the stage, on
 # every stage finished once (a checkpoint approved, or a stage done record), so a
 # later change cannot silently break it, on a missing seal 4 or 5, and on an
-# invalid qf.yaml. The current stage is work in progress: its findings are
+# invalid quality_framework_config.yaml. The current stage is work in progress: its findings are
 # reported, not failed, so a framework bump or a stage split over several pull
 # requests passes; while a release is proposed, every stage is enforced. The
 # gates that did not run are listed in the run's summary, with the reason.

@@ -216,7 +216,7 @@ the words of the glossary below, one bridge word per framework term.
 | External plugin (e.g. Archify, installed on the machine) | outside crew |
 | Archify | drawing studio |
 | Slot | job |
-| *qf.yaml* slot table | contract register |
+| *quality_framework_config.yaml* slot table | contract register |
 | Framework skill (rules) | rulebook |
 | Contract (schema) | standard form |
 | Adapter | translator |
@@ -352,7 +352,7 @@ Every profession is played by a **crew**. The **foreman** (the ASPICE Agent) wal
 **drawing studio** (e.g. *Archify*) draws the plans, and **village crews** (the
 framework's own methods, e.g. *derive_requirements_plugin*) write the cards and
 plan the pieces. Any crew can be replaced by another that does the same job; the
-**contract register** (*qf.yaml*, the slot table) records which crew does which
+**contract register** (*quality_framework_config.yaml*, the slot table) records which crew does which
 job.
 
 **The problem.** Every crew works its own way. If the inspectors had to learn
@@ -804,13 +804,13 @@ belongs to another process group and is referenced, not repeated.
 |  | BP3: Perform the validation and evaluate the results | Before every release, the customer validates the product in conditions close to real use:<br>• **Deployment** — the release candidate, with its release record (SUP.8 BP5), is deployed to a staging environment that resembles the customer's (e.g. *realistic data, the same integrations*). The framework never deploys: the product's own pipeline does.<br>• **Run and record** — the selected validation scenarios (VAL.1 BP2) run against that deployment, and one validation record per release names the environment, the deployed commit and every result, pass or fail, with its scenario and technique. The automated results are filled in by a tool; the results of a guided demo or a trial use are entered by the person who ran it. After the deployed commit, nothing changes but the validation record, so what was validated is what is released.<br>• **Acceptance** — the architect evaluates the results on the customer's behalf and decides on the release pull request on the code host, **approve** or **request changes** with a reason (checkpoint 5); the agent merges it only after the approval, and the GitHub Release says who accepted it on whose behalf. The customer needs no host account. A rejection closes the release pull request and goes back as a new or amended wish. | **Statement:** Deployed and run<br>**Evidence:** The validation record of the release<br>**Gate:** verify_release_evidence_gate<br>**What it verifies:** The record exists, its deployed commit is in the release's history with nothing but the record changed since, every automated scenario has a result and none failed<br>────────────────<br>**Statement:** Acceptance given<br>**Evidence:** The architect's approval of the release pull request's head on the code host, and its merge<br>**Gate:** verify_delivery_reviewed_gate<br>**What it verifies:** The release pull request waits for the architect's approval of its head, and every checkpoint merge merged a head they approved<br>────────────────<br>**Not checkable:** that the deployment was really made, and the hand results really observed — the acceptance covers the record; the judgement itself — that is what the acceptance is for |
 |  | BP4: Ensure consistency and establish bidirectional traceability | Validation scenarios, wishes and results are traceable to each other **the same way as unit tests** (SWE.4 BP4: what is verified is named with a marker, and results name their test), applied to the wishes:<br>• **Scenarios ↔ wishes** — every scenario names its wish (VAL.1 BP1: marker *@wish[W-03]*), and every wish has at least one scenario.<br>• **Results ↔ scenarios** — every recorded result names the scenario that produced it (VAL.1 BP3: results recorded next to their scenario).<br>• **Consistency** — no marker names a wish that does not exist, and no result names a scenario that does not exist. | **Statement:** Scenarios linked to wishes in both directions<br>**Evidence:** *@wish[...]* markers + the identifiers in the wishes document<br>**Gate:** verify_acceptance_to_wishes_link_gate<br>**What it verifies:** Every wish has ≥ 1 scenario, and no marker names a wish that does not exist<br>────────────────<br>**Statement:** Results linked to scenarios<br>**Evidence:** The validation record of the release<br>**Gate:** verify_release_evidence_gate<br>**What it verifies:** Every result belongs to an existing scenario, and every automated scenario has a result |
 |  | BP5: Summarize and communicate the results | The validation results are summarised and communicated **the same way as unit results** (SWE.4 BP5: a summary in the generated report, shown and kept for every release), extended to validation:<br>• **Summary** — while a release is proposed, the report includes, **per wish**, its scenarios and their pass/fail, and whether checkpoint 5 is approved.<br>• **Communication** — the summary is shown to the architect, who decides for the customer (checkpoint 5), and the validation record is kept in the release. | **Statement:** Summary generated<br>**Evidence:** The verification report of the release pull request<br>**Gate:** check_verification_report_gate<br>**What it verifies:** The report exists for the current tree, generated with the per-wish section and the state of checkpoint 5<br>────────────────<br>**Statement:** Kept for every release<br>**Evidence:** Release tags + validation records<br>**Gate:** verify_release_evidence_gate<br>**What it verifies:** Every release tag holds its validation record |
-| SUP.1 | BP1: Ensure independence of quality assurance | Quality assurance is independent of whoever does the work:<br>• **Gates, not agents** — the rules are checked by deterministic scripts that no agent can influence.<br>• **Gates cannot be touched** — they live in the framework, a pinned, read-only submodule; a product can only change the framework version through its own pull request.<br>• **Gates cannot be switched off unnoticed** — every pull request and every push to the main branch runs the gates, the product's CI file keeps every step of the framework's template, the framework pin moves only to a released tag, a change of *qf.yaml* or *.gitmodules* needs a person's approval, and every change that reached the main branch without a passing gates check or its reviews is caught there and blocks the release.<br>• **Independent review** — every pull request is reviewed by an agent that is not its author; a person answers the questions of what is wanted and approves the results (checkpoint 4); the person may let the approver_bot — an agent of its own — decide the routine questions in their place; on a product of criticality standard, from stage 4 on, also the red lines of the later stages; never checkpoints 1 to 3, the settings or the release. | **Statement:** Gates intact<br>**Evidence:** The framework submodule's SHA and its working tree<br>**Gate:** verify_framework_integrity_gate<br>**What it verifies:** The framework matches the pinned SHA, with no local changes<br>────────────────<br>**Statement:** Gates cannot be switched off unnoticed<br>**Evidence:** The CI file + every merged pull request's checks and reviews<br>**Gate:** verify_required_checks_gate · verify_delivery_reviewed_gate<br>**What it verifies:** The CI file runs the gates and keeps the template's steps, triggers and permissions; every commit new on the main branch came from a merged pull request whose head passed the gates check, with a person's approval when it changed *qf.yaml* or *.gitmodules*<br>────────────────<br>**Statement:** The approver_bot decides only where the person let it<br>**Evidence:** *approver_bot_config.yaml*, *qf.yaml review.approver_bot*, the approver_bot's reviews and their decision records<br>**Gate:** verify_approver_bot_decisions_gate<br>**What it verifies:** Its account is its own; beyond its mode, at a red line the product's criticality keeps for the person or without a valid decision record its approval does not count as a person's<br>────────────────<br>**Not checkable:** conflicts of interest between people — left to the organisation |
+| SUP.1 | BP1: Ensure independence of quality assurance | Quality assurance is independent of whoever does the work:<br>• **Gates, not agents** — the rules are checked by deterministic scripts that no agent can influence.<br>• **Gates cannot be touched** — they live in the framework, a pinned, read-only submodule; a product can only change the framework version through its own pull request.<br>• **Gates cannot be switched off unnoticed** — every pull request and every push to the main branch runs the gates, the product's CI file keeps every step of the framework's template, the framework pin moves only to a released tag, a change of *quality_framework_config.yaml* or *.gitmodules* needs a person's approval, and every change that reached the main branch without a passing gates check or its reviews is caught there and blocks the release.<br>• **Independent review** — every pull request is reviewed by an agent that is not its author; a person answers the questions of what is wanted and approves the results (checkpoint 4); the person may let the approver_bot — an agent of its own — decide the routine questions in their place; on a product of criticality standard, from stage 4 on, also the red lines of the later stages; never checkpoints 1 to 3, the settings or the release. | **Statement:** Gates intact<br>**Evidence:** The framework submodule's SHA and its working tree<br>**Gate:** verify_framework_integrity_gate<br>**What it verifies:** The framework matches the pinned SHA, with no local changes<br>────────────────<br>**Statement:** Gates cannot be switched off unnoticed<br>**Evidence:** The CI file + every merged pull request's checks and reviews<br>**Gate:** verify_required_checks_gate · verify_delivery_reviewed_gate<br>**What it verifies:** The CI file runs the gates and keeps the template's steps, triggers and permissions; every commit new on the main branch came from a merged pull request whose head passed the gates check, with a person's approval when it changed *quality_framework_config.yaml* or *.gitmodules*<br>────────────────<br>**Statement:** The approver_bot decides only where the person let it<br>**Evidence:** *approver_bot_config.yaml*, *quality_framework_config.yaml review.approver_bot*, the approver_bot's reviews and their decision records<br>**Gate:** verify_approver_bot_decisions_gate<br>**What it verifies:** Its account is its own; beyond its mode, at a red line the product's criticality keeps for the person or without a valid decision record its approval does not count as a person's<br>────────────────<br>**Not checkable:** conflicts of interest between people — left to the organisation |
 |  | BP2: Define the criteria for quality assurance | The quality criteria are written down, complete and published:<br>• **The rulebook** — every practice, its evidence and its gate are published in the framework's practice table, versioned with the framework.<br>• **Complete** — every practice has a gate, and every gate belongs to a practice. The framework checks this before every framework release.<br>• **Known to the product** — a product uses exactly the rulebook of the framework version it pins. | **Statement:** Rulebook complete<br>**Evidence:** The practice table + the gate scripts in the framework<br>**Gate:** Framework test (rulebook completeness) — runs in the framework's CI, not the product's<br>**What it verifies:** Every practice names an existing gate, and every gate script belongs to a practice<br>────────────────<br>**Statement:** Product uses a known rulebook<br>**Evidence:** The pinned framework SHA<br>**Gate:** verify_framework_integrity_gate<br>**What it verifies:** The product runs the rulebook of a released framework version |
 |  | BP3: Assure quality of the work products | Every work product is checked against its criteria by the gates defined for it in the engineering and validation processes (SWE.1–SWE.6, VAL.1: requirements, architecture, detailed design, code, tests and validation results). SUP.1 adds no check of its own here; it relies on those gates being intact and required (BP1). | **No gate of its own:** relies on the SWE and VAL gates, kept intact and required by BP1 |
 |  | BP4: Assure quality of the process activities | Every process step that matters is checked by the gates defined for it in the engineering and validation processes — for example, the diagram approved before requirements are derived (SWE.1 BP6), the test committed before the code (SWE.4 BP1), the acceptance before a release (VAL.1 BP3). SUP.1 adds no check of its own here. | **No gate of its own:** relies on the SWE and VAL gates, kept intact and required by BP1 |
 |  | BP5: Summarize and communicate quality assurance activities and results | The results of quality assurance are summarised and communicated:<br>• **Per run** — every CI run shows which gates passed and which failed.<br>• **Trends per release** — the release report counts the faults opened and closed since the previous release, by gate and by type (e.g. *4 failures of the requirement gate, 1 escalated fault*), so repeated weaknesses become visible. | **Statement:** Trends in the release report<br>**Evidence:** The fault issues opened and closed since the previous release<br>**Gate:** report_quality_trends_gate<br>**What it verifies:** The release report contains the trend section, generated from the tracker<br>────────────────<br>**Not checkable:** whether anyone acts on the trends — left to the organisation |
 |  | BP6: Ensure the resolution of non-conformances | Every fault found by quality assurance is fixed:<br>• **Found by a gate** — a failing gate keeps the pull request red until the fault is fixed; a merge with a red gate is caught on the main branch and blocks the release.<br>• **Found outside a gate** — a fault found by the reviewer or a person is recorded as an issue labelled *non-conformance* whose *nonconformance* block (*nonconformance.v1*) names the pull request it was found in (or, for a commit pushed straight to the main branch, the commit), and is closed only once the block names the merged pull request that fixed it (*fixed_by*) — or, for a delivery that reached the main branch without the desk and was right, once an urgent approver has accepted it (*/accept-delivery*). | **Statement:** Failing gates block<br>**Evidence:** The checks of every merged pull request's head<br>**Gate:** verify_delivery_reviewed_gate<br>**What it verifies:** Every pull request merged into the main branch passed the gates check on its final head before the merge; until a person in urgent_approvers accepts one that did not (*/accept-delivery* on its non-conformance issue), the release is blocked<br>────────────────<br>**Statement:** Faults outside gates closed with their fix<br>**Evidence:** Non-conformance issues + their links<br>**Gate:** check_nonconformances_gate<br>**What it verifies:** At release, every closed non-conformance issue links the pull request that fixed it, or, for a delivery that was right, carries its acceptance |
-|  | BP7: Escalate non-conformances | No fault is forgotten:<br>• **Limit** — the product declares how long a non-conformance may stay open (*qf.yaml escalate_after_days*, e.g. *30*).<br>• **Escalation** — a non-conformance older than the limit must be escalated: labelled *escalated* and assigned to a person who can decide.<br>• **Checked at release** — a release cannot go out while an over-age non-conformance is not escalated. | **Statement:** Over-age faults escalated<br>**Evidence:** Non-conformance issues: age, label, owner<br>**Gate:** check_escalations_gate<br>**What it verifies:** At release, every non-conformance older than the limit is labelled escalated and has an owner<br>────────────────<br>**Not checkable:** that the escalation leads to a decision — left to the organisation |
+|  | BP7: Escalate non-conformances | No fault is forgotten:<br>• **Limit** — the product declares how long a non-conformance may stay open (*quality_framework_config.yaml escalate_after_days*, e.g. *30*).<br>• **Escalation** — a non-conformance older than the limit must be escalated: labelled *escalated* and assigned to a person who can decide.<br>• **Checked at release** — a release cannot go out while an over-age non-conformance is not escalated. | **Statement:** Over-age faults escalated<br>**Evidence:** Non-conformance issues: age, label, owner<br>**Gate:** check_escalations_gate<br>**What it verifies:** At release, every non-conformance older than the limit is labelled escalated and has an owner<br>────────────────<br>**Not checkable:** that the escalation leads to a decision — left to the organisation |
 | SUP.8 | BP1: Identify the configuration items | The work products under configuration management are declared:<br>• **The list** — the framework declares which work products are configuration items: the wishes, the diagrams, the requirements, the architecture and detailed designs, the verification plan, the code, the tests, the product configuration and the framework version.<br>• **Extensions** — a product may add its own items to the list, never remove the framework's. | **Statement:** Every declared item is under version control<br>**Evidence:** The list of configuration items + the repository<br>**Gate:** check_config_items_gate<br>**What it verifies:** Every declared item exists and is tracked by git — none is missing, untracked or ignored |
 |  | BP2: Define the configuration item properties | Every configuration item has a status, given by where it is:<br>• **In work** — it exists only on a branch.<br>• **Agreed** — it has been merged into the main branch (after the approvals of SWE.1 BP6 and SWE.2 BP5, where they apply).<br>• **Released** — it is contained in a release tag.<br>• **Superseded** — a later version replaced it; git keeps the history. | **No gate of its own:** the status is derived from git, which records exactly where every item is |
 |  | BP3: Establish the configuration management | Configuration management uses git:<br>• **Repository** — every configuration item lives in the product's git repository.<br>• **Parallel work** — every change is made on its own branch; conflicts between parallel changes are resolved when merging, and architecture changes travel on their own branch (SWE.2 BP5).<br>• **Main branch** — the main branch is the only source of what is agreed. | **Statement:** The main branch takes only reviewed changes<br>**Evidence:** Every commit new on the main branch + its merged pull request<br>**Gate:** verify_delivery_reviewed_gate<br>**What it verifies:** Every commit a push adds to the main branch came from a reviewed pull request that passed the gates |
@@ -821,14 +821,14 @@ belongs to another process group and is referenced, not repeated.
 |  | BP8: Verify the availability of backup and recovery mechanisms | The configuration is backed up and recoverable:<br>• **The clones are the copy** — every developer keeps a full clone of the product with the framework submodule fetched, and the host stores repositories redundantly and restores a deleted one for 90 days; losing the repository or the framework repository is an accepted risk (Appendix A.9).<br>• **Released baselines stay put** — a release tag never moves, so a released state can always be fetched again. | **Statement:** Released baselines unchanged<br>**Evidence:** The release tags + the main branch's history<br>**Gate:** verify_baseline_gate<br>**What it verifies:** Every release tag points to the commit where its release record first appeared on the main branch<br>────────────────<br>**Not checkable:** that every developer keeps an up-to-date clone — left to the team |
 | SUP.9 | BP1: Identify and record the problems | Every problem in the product is recorded:<br>• **One issue per problem** — labelled *problem*, distinct from the *non-conformance* issues of SUP.1, which are about rules not followed.<br>• **Template** — the issue body holds one *problem* block (a fenced YAML block, *problem.v1*) stating what happens, where, and how to reproduce it (e.g. *steps, input, expected and actual result*).<br>• **Status** — every problem carries a status: open, under analysis, fixed or closed.<br>• **Reported by anyone** — whoever finds a defect, in operation too, opens the issue with the product's problem form (*.github/ISSUE_TEMPLATE/problem_report.yml*); no agent runs. The developer agent writes the block from the form's answers when it analyses the problem. | **Statement:** Problems recorded completely<br>**Evidence:** Issues labelled problem<br>**Gate:** check_problem_record_gate<br>**What it verifies:** At release, every problem — and on every pull request, every problem a test names — has its block, the template fields filled in and a status; an open report from the form, named by no test, has it once analysed |
 |  | BP2: Determine the causes and the impacts of the problems | Every problem is analysed before it is fixed:<br>• **Cause** — why it happened (e.g. *a missing range check in the parser*).<br>• **Impact** — which requirements and components it affects, by their identifiers.<br>• **Severity** — low, medium, high or critical.<br>• **Origin** — the stage that brought the defect in (e.g. *unit_construction*).<br>• **Escape** — the stage that should have caught it, and why it did not (e.g. *unit_tests: the tests count one attempt, never three in a row*). An escape that is the framework's weakness — a gate that passed it, a rule its stage lacks — becomes a framework feedback entry that names the problem. | **Statement:** Problems analysed<br>**Evidence:** Issues labelled problem<br>**Gate:** check_problem_record_gate<br>**What it verifies:** Every problem past the open status, or named by a test (being fixed), states its cause, the requirements and components it affects, a severity, its origin and its escape — on every pull request, so before the fix merges<br>────────────────<br>**Not checkable:** that the origin and the escape are the real ones, and that a framework weakness has its feedback entry — Review |
-|  | BP3: Authorize urgent resolution actions | Urgent fixes are authorized:<br>• **When** — a problem of severity critical may be fixed outside the normal pace.<br>• **Authorization** — a person the product declares as authorized (*qf.yaml urgent_approvers*) comments */authorize-urgent-fix* on the problem issue before the fix is merged. | **Statement:** Urgent fixes authorized<br>**Evidence:** Critical problem issues + their fixing pull requests<br>**Gate:** check_urgent_fix_gate<br>**What it verifies:** Every fix of a critical problem — on its pull request, and after its merge — has the command from a declared authorized person, given before the fix reached the main branch |
+|  | BP3: Authorize urgent resolution actions | Urgent fixes are authorized:<br>• **When** — a problem of severity critical may be fixed outside the normal pace.<br>• **Authorization** — a person the product declares as authorized (*quality_framework_config.yaml urgent_approvers*) comments */authorize-urgent-fix* on the problem issue before the fix is merged. | **Statement:** Urgent fixes authorized<br>**Evidence:** Critical problem issues + their fixing pull requests<br>**Gate:** check_urgent_fix_gate<br>**What it verifies:** Every fix of a critical problem — on its pull request, and after its merge — has the command from a declared authorized person, given before the fix reached the main branch |
 |  | BP4: Raise alert notifications | Problems that affect others are announced:<br>• **Affected parties** — a problem of severity high or critical names who else is affected (e.g. *the customer, the teams using this component*).<br>• **Notification** — the issue records that they were notified. | **Statement:** Affected parties notified<br>**Evidence:** Issues labelled problem with severity high or critical<br>**Gate:** check_problem_record_gate<br>**What it verifies:** At release, every such problem names its affected parties and records their notification<br>────────────────<br>**Not checkable:** that the notification reached the right people — left to the organisation |
 |  | BP5: Initiate problem resolution | Every problem is resolved for good:<br>• **Fix with proof** — the fixing pull request includes a test that reproduces the problem and now passes; the test names the problem with a marker (e.g. *@problem[123]*), so the same failure cannot come back unnoticed.<br>• **Or a change** — if fixing it needs a change of requirements or design, the problem links the change request that will carry it (SUP.10). | **Statement:** Fixed with a test, or handed to a change<br>**Evidence:** Problem issues + fixing pull requests + *@problem[...]* markers<br>**Gate:** verify_problem_closure_gate<br>**What it verifies:** Every fixed problem has a merged pull request with a test that names it, or a linked change request |
 |  | BP6: Track the problems to closure | Every problem is tracked to closure:<br>• **Closed with evidence** — a problem is closed only when its fix and its test are linked (BP5).<br>• **Confirmed** — the person who reported it (the issue's author) comments */confirm-fixed* on the issue after the fix reached the main branch.<br>• **Checked at release** — a release cannot go out with a problem closed without that evidence. | **Statement:** Closed with evidence and confirmation<br>**Evidence:** Closed problem issues<br>**Gate:** verify_problem_closure_gate<br>**What it verifies:** At release, every closed problem links its fix and test and has the reporter's confirmation |
 |  | BP7: Report the status of problem resolution activities | Problem resolution is reported with every release:<br>• **Status** — the release report lists the problems opened, fixed and still open since the previous release.<br>• **Trends** — counted by severity, by component and by the stage they got through (e.g. *3 problems in the parser, 2 of them high, all 3 past unit_tests*), so a recurring weak spot — in the product or in a stage — becomes visible. | **Statement:** Trends in the release report<br>**Evidence:** Problem issues since the previous release<br>**Gate:** report_problem_trends_gate<br>**What it verifies:** The release report contains the problem section, generated from the tracker<br>────────────────<br>**Not checkable:** whether anyone acts on the trends — left to the organisation |
 | SUP.10 | BP1: Identify and record the change requests | Every change request is recorded:<br>• **Scope** — a change request asks for something different from what was agreed: a new or amended wish, diagram or requirement. A defect is not a change request; it is a problem (SUP.9).<br>• **One issue per change** — labelled *change-request*, its body one *change_request* block (*change_request.v1*) stating what is asked, who asks for it (the initiator) and why.<br>• **Status** — every change request carries a status: requested, analysed, approved, implemented or closed. | **Statement:** Change requests recorded completely<br>**Evidence:** Issues labelled change request<br>**Gate:** check_change_record_gate<br>**What it verifies:** At release every change request, and on every pull request every change request its commits name, has its block with what, initiator, reason and a status |
 |  | BP2: Analyze and assess the change requests | Every change request is analysed before it is approved:<br>• **Affected items** — the wishes, diagram elements and requirements it changes, by their identifiers.<br>• **Dependencies** — the other change requests it depends on, if any.<br>• **Size** — its relative size on the T-shirt scale S, M, L or XL, as for requirements (SWE.1 BP3). | **Statement:** Change requests analysed<br>**Evidence:** Issues labelled change request<br>**Gate:** check_change_record_gate<br>**What it verifies:** At release, every change request past the requested status lists its affected items and its size, and every dependency names an existing change request |
-|  | BP3: Approve the change requests before implementation | No change is built before it is approved:<br>• **Signed first** — a person the product declares as approving changes (*qf.yaml change_approvers*) comments */approve-change* on the change request before the first commit that names it.<br>• **Then the normal route** — the change enters as a new or amended wish and follows the same path as everything else: the amended diagram (checkpoint 1) and the derived requirements (checkpoint 2) are approved as usual.<br>• **Named by its commits** — every pull request that implements a change request names it (*#n*) in its commits, as every commit names its requirement or issue (SUP.8 BP4). | **Statement:** Approved before implementation<br>**Evidence:** Change requests + their comments + the commits that name them<br>**Gate:** verify_change_approval_gate<br>**What it verifies:** Every change request a commit names has */approve-change* from a declared approver, given before the first commit that names it |
+|  | BP3: Approve the change requests before implementation | No change is built before it is approved:<br>• **Signed first** — a person the product declares as approving changes (*quality_framework_config.yaml change_approvers*) comments */approve-change* on the change request before the first commit that names it.<br>• **Then the normal route** — the change enters as a new or amended wish and follows the same path as everything else: the amended diagram (checkpoint 1) and the derived requirements (checkpoint 2) are approved as usual.<br>• **Named by its commits** — every pull request that implements a change request names it (*#n*) in its commits, as every commit names its requirement or issue (SUP.8 BP4). | **Statement:** Approved before implementation<br>**Evidence:** Change requests + their comments + the commits that name them<br>**Gate:** verify_change_approval_gate<br>**What it verifies:** Every change request a commit names has */approve-change* from a declared approver, given before the first commit that names it |
 |  | BP4: Establish bidirectional traceability | Every change request is traceable in both directions:<br>• **To what it changes** — it lists the affected wishes, diagram elements and requirements (BP2), and every one of them exists.<br>• **To its implementation** — every pull request that implements it links it.<br>• **To its origin** — if it came from a problem (SUP.9 BP5: a problem whose fix needs a change), the change request and the problem link each other. | **Statement:** Change requests linked in both directions<br>**Evidence:** Change requests + the implementing pull requests + problem issues<br>**Gate:** verify_change_trace_gate<br>**What it verifies:** Every affected item named exists, every implementing pull request links the change request, and problem and change request link each other where one caused the other |
 |  | BP5: Confirm the implementation of the change requests | Every change is confirmed where it can be judged — in the product:<br>• **Confirmation** — the person accepts the release that implements it (checkpoint 5), after trying it: its pull request lists each change request with its validation scenarios and their results, and mentions every other initiator, who may object before the merge. Before that, the change is built but not yet confirmed.<br>• **With evidence** — the implementing pull requests are merged and linked. | **Statement:** Built before closure<br>**Evidence:** Closed change requests + the commits on the main branch<br>**Gate:** verify_change_closure_gate<br>**What it verifies:** At release, every closed change request is named by a commit on the main branch<br>────────────────<br>**Statement:** Confirmed by the release<br>**Evidence:** The merged release pull request<br>**Gate:** verify_delivery_reviewed_gate<br>**What it verifies:** The architect approved the release (checkpoint 5) |
 |  | BP6: Track the change requests to closure | Every change request is tracked to closure:<br>• **Status kept** — its status is kept up to date on the issue, from requested to closed.<br>• **Reported** — the release report lists the change requests implemented in the release and those still open.<br>• **Checked at release** — a release cannot go out with a change request closed before it was built (BP5). | **Statement:** Tracked and reported<br>**Evidence:** Change requests + the release report<br>**Gate:** verify_change_closure_gate<br>**What it verifies:** The release report contains the change-request section, and no change request is closed without a commit on the main branch |
@@ -1172,7 +1172,7 @@ from *checkpoint/3*, like every other checkpoint. Checkpoints are numbered in th
 verification, 5 acceptance.
 
 **Where it lives.** In its own work product, contract *stack.v2* — not in
-*qf.yaml*, which is human-owned framework configuration (paths, slots) and must
+*quality_framework_config.yaml*, which is human-owned framework configuration (paths, slots) and must
 be valid before the agent starts, when no stack exists yet. *stack.v2* holds the
 tools only. How the product is tested — the command that runs each verification
 suite — is a decision of the verification plan, written with each level's tests
@@ -1188,7 +1188,7 @@ CI/CD, task management, requirements engineering, documentation, diagram tool.
 An area the product does without is **struck off the list**: one row marked
 *not needed*, with the reason. Five areas the framework gives — version
 control, CI/CD and task management (GitHub, GitHub Actions, GitHub Issues),
-requirements engineering and the diagram tool (the plugins in *qf.yaml*'s
+requirements engineering and the diagram tool (the plugins in *quality_framework_config.yaml*'s
 slots) — are rows like the others, so the architect sees one complete picture.
 The architect reads the stack as a table — *Area · Tool · Version · Status*,
 chosen or not needed — that *write_stack_table_tool* prints from it.
@@ -1214,9 +1214,9 @@ chosen or not needed — that *write_stack_table_tool* prints from it.
 | *version_control* | Where the code and its history live | yes | GitHub |
 | *ci_cd* | What runs the gates on every push | yes | GitHub Actions |
 | *task_management* | Where faults, problems and changes are tracked | yes | GitHub Issues |
-| *requirements_engineering* | The plugin that writes the requirements | yes | the plugin in *qf.yaml*'s *create_requirements_plugin* slot |
+| *requirements_engineering* | The plugin that writes the requirements | yes | the plugin in *quality_framework_config.yaml*'s *create_requirements_plugin* slot |
 | *documentation* | How the product is documented | yes | — |
-| *diagram_tool* | The plugin that draws the diagrams | yes | the plugin in *qf.yaml*'s *create_diagram_plugin* slot |
+| *diagram_tool* | The plugin that draws the diagrams | yes | the plugin in *quality_framework_config.yaml*'s *create_diagram_plugin* slot |
 
 **Requirements name suites, the plan names commands, the stack names tools.** A
 requirement says how it is verified by naming a **verification suite** from a
@@ -1778,7 +1778,7 @@ sequenceDiagram
   H->>OR: Start, or resume work on the product
   OR->>OR: Authorize — a question is answered, nothing changes
   OR->>CFG: Load the configuration
-  CFG->>REPO: Read qf.yaml (paths, slot table) and find each slot's skill on the machine (environment.yaml)
+  CFG->>REPO: Read quality_framework_config.yaml (paths, slot table) and find each slot's skill on the machine (environment.yaml)
   REPO-->>CFG: Configuration
   CFG-->>OR: ok, or stop with every problem (e.g. PLUGIN_NOT_INSTALLED)
 
@@ -1870,7 +1870,7 @@ questions, two places, the same for every plugin:
 
 | Question | Where | Example |
 |---|---|---|
-| Which skill fills which stage? | The **slot table** in *qf.yaml* | *create_requirements_plugin: quality-framework/derive_requirements_plugin* |
+| Which skill fills which stage? | The **slot table** in *quality_framework_config.yaml* | *create_requirements_plugin: quality-framework/derive_requirements_plugin* |
 | Where is it installed? | On the machine: the conventional skill folders, or an *environment.yaml* that is never committed | *~/.agents/skills/archify/SKILL.md* |
 
 The slot table, one entry per slot:
@@ -1982,7 +1982,7 @@ for, where they can judge, in plain words.
 
 **From wishes to diagram.** An agent reads the customer's wishes and proposes a
 draft diagram with the diagram plugin; the architect corrects it, iterates, and
-approves it (checkpoint 1). The wishes stay in the repository (*qf.yaml
+approves it (checkpoint 1). The wishes stay in the repository (*quality_framework_config.yaml
 paths.wishes_file*) as the source of the diagram, so the chain starts at the
 customer.
 
@@ -2010,7 +2010,7 @@ Customer: wishes ──► Agent: draft diagram ──► Architect: corrects + 
 
 **Human checkpoints.** Five points where a person decides, each on the code
 host, so a gate can verify it happened. Checkpoints 1, 2, 3 and 5 are one
-person, qf.yaml *review.architect*; each travels in a pull request from
+person, quality_framework_config.yaml *review.architect*; each travels in a pull request from
 *checkpoint/&lt;n&gt;*, which the agent merges only after their approval:
 
 | # | Checkpoint | Who | What they decide | Recorded as |
@@ -2038,12 +2038,20 @@ no LLM is the default.
 | | Describe design | before each review | the changed designs | *QF_COMMAND_TO_START_DESCRIBE_DESIGN_SESSION* | *QF_COMMAND_TO_START_REVIEW_SESSIONS* |
 | | Expect cases | before each review | the criteria and the glossary | *QF_COMMAND_TO_START_EXPECT_CASES_SESSION* | *QF_COMMAND_TO_START_REVIEW_SESSIONS* |
 
-1. **A command, not a model.** Each setting is the agent's command line with
-   *{prompt}* where the prompt goes (e.g. *codex exec --model gpt-5
-   {prompt}*); the LLM's key sits in the same *.env* under the name its
-   command-line tool reads, and reaches the session's environment only. A
-   session's own command wins, else its side's; the side's is required, and a
-   session that has neither does not start.
+1. **A command, and the model in one place.** Each setting is the agent's
+   command line with *{model}* where the model goes and *{prompt}* where the
+   prompt goes (e.g. *codex exec --model {model} {prompt}*); the LLM's key
+   sits in the same *.env* under the name its command-line tool reads, and
+   reaches the session's environment only. A session's own command wins,
+   else its side's; the side's is required, and a session that has neither
+   does not start. The model of every task — the orchestrator, these seven
+   and the approver_bot — is named in the product's committed
+   *llm_models_config.yaml* (*llm_models_config.v1*), the one place a team
+   chooses its models: a change to it is a change of the product's settings,
+   which a person reviews, and the person's side reads it from the default
+   branch, so a branch never chooses the reviewer's model. A *{model}*
+   without the file, or the file without the *{model}*, stops the session
+   with what to change.
 2. **Two files, because two sides.** The author's sessions produce or prepare
    the work, and the gates check what they produce, whatever model wrote it:
    their commands are the product's, in its *.env*, ignored by git. The
@@ -2129,7 +2137,7 @@ The implementation keeps three separations visible:
 the rest: gate integrity (the framework pinned and unmodified; the gates run
 on every pull request and push, and a merge that bypassed them is caught on
 the main branch; a person's approval on changes to the CI file, the framework
-pin and *qf.yaml*), the rulebook's
+pin and *quality_framework_config.yaml*), the rulebook's
 completeness (a framework test), trends in the release report, and escalation
 checked at release. BP3 and BP4 are references to the SWE and VAL gates.
 
@@ -2352,7 +2360,7 @@ and format).
 | *tools/render_page_tool.py* | The one layout of every page and every decision a person reads: the page frame, the sections and the card (Question, Why you, Before, Options, Select, Proposed, Answer), in HTML, in the terminal and in Markdown for the code host; nothing folded |
 | *tools/read_yaml_blocks_tool.py* | Reads the fenced YAML blocks of requirement and glossary files, with their line numbers |
 | *tools/validate_contract_tool.py* | Loads a contract and validates a record against it |
-| *tools/create_product_tool.py* | The construction site setup, run from the framework cloned into the product: the git repository, the clone adopted as the submodule, *qf.yaml*, the CI workflows, *CODEOWNERS*, the feedback log, and the submodule's release pin staged (starting a product) |
+| *tools/create_product_tool.py* | The construction site setup, run from the framework cloned into the product: the git repository, the clone adopted as the submodule, *quality_framework_config.yaml*, the CI workflows, *CODEOWNERS*, the feedback log, and the submodule's release pin staged (starting a product) |
 | *tools/emit_findings_tool.py* | Builds and prints a gate result in *findings.v1* |
 | *adapters/read_archify_diagram_adapter.py* | Archify JSON + invariants file → element list in *diagram.v1* |
 | *gates/swe/check_requirements_contract_gate.py* | The requirement contract across all requirement files |
@@ -2360,7 +2368,7 @@ and format).
 | *gates/swe/verify_requirements_to_diagram_link_gate.py* | Requirements ↔ diagram elements and wishes |
 | *agent/stages.yaml* | The stage manifest: per stage the process, slot, skills, gates (built, after the checkpoint, and planned), checkpoint and what it approves |
 | *agent/read_stages_tool.py* | Reads the manifest for the other agent tools |
-| *agent/read_config_tool.py* | Reads *qf.yaml* and the machine's *environment.yaml*; runs the pipeline preconditions — every slot's skill found |
+| *agent/read_config_tool.py* | Reads *quality_framework_config.yaml* and the machine's *environment.yaml*; runs the pipeline preconditions — every slot's skill found |
 | *agent/resolve_stage_tool.py* | The first stage not done — implemented gates passing and checkpoint approval matching the files; the always-on gates and every finished stage enforced, the current stage reported; every gate not run listed with its reason |
 | *agent/load_skills_tool.py* | The slot's plugin plus the stage's framework skills |
 | *agent/run_gates_tool.py* | Runs the stage's gates and collects their findings, in the order asked for: the gates that run the product's commands one at a time first, the others in parallel; a gate whose result the caller keeps is not run again |
@@ -2531,7 +2539,7 @@ where it is stored and who reads it. The core ones:
 | **diagram.v1** | The elements of one diagram | JSON produced by the framework's diagram adapter | Gates read the element list, never a diagram tool's format. **Element kinds:** node, edge, message, invariant. **Reference:** *&lt;diagram&gt;#&lt;id&gt;* (e.g. *login#INV-1*). **Types:** Archify's — architecture, sequence, workflow, dataflow, lifecycle. **IDs** come from the diagram source; invariants from the invariants file |
 | **invariants.v1** | The behavioural invariants of one diagram | *&lt;diagram&gt;.invariants.yaml* next to the diagram, reviewed with it at checkpoint 1 | A rule across the flow (e.g. *no session opens before the credentials are verified*). Each entry: *id* (*INV-&lt;n&gt;*), *statement*, *constrains* (the element IDs it spans). The adapter merges them into the element list, so a forgotten invariant shows up as uncovered |
 | **glossary_term.v1** | One glossary entry | A fenced *yaml glossary_term* block in the glossary | *term*, *definition* (one line), optional *examples* and *aliases* |
-| **qf.v1** | The framework configuration | *qf.yaml* | The paths of every work product, the slots, the reviewers and the people called in, the approvers |
+| **qf.v1** | The framework configuration | *quality_framework_config.yaml* | The paths of every work product, the slots, the reviewers and the people called in, the approvers |
 | **review.v1** | What the reviewer agent hands to the person's review | A *```yaml review* block in the reviewer agent's approval | *person* (*none*, or a condition 1–5 with its reason), *findings* (each with its outcome: fixed, withdrawn, disputed), *summary*, *stories* (each changed design told: steps with their sources, gaps marked), *tests* (each software-level test described: prepares, does, checks, not) |
 | **stack.v2** | The product's tech stack: one row per tool, in its area | A YAML work product of stage 3, approved at checkpoint 3 | See *The tech stack* |
 | **findings.v1** | A gate's result | JSON on the gate's stdout | *gate*, *result* (pass / fail) and *findings*: each with *gate*, *rule* (UPPER_SNAKE_CASE), *file*, *line* (or null for the whole file) and *message*. Pass has no findings; fail has at least one |
@@ -2622,7 +2630,7 @@ and the title.
 ```
 
 - **Stage** — the stage number and process, as in *agent/stages.yaml*.
-- **Fills slot** — the *qf.yaml* slot of that stage.
+- **Fills slot** — the *quality_framework_config.yaml* slot of that stage.
 - **Loaded with** — the stage's rules skills, exactly as *agent/stages.yaml* lists
   them.
 
@@ -2712,26 +2720,26 @@ Its rules, numbered as the code cites them (*decision N of starting a product*):
 2. **A person's values are required, never invented.** The reviewer agent's
    account, the urgent and change approvers and the code owners are
    required arguments; the agent asks the person and passes the answers. The
-   tool writes no placeholder, so *qf.yaml* is true from its first commit.
+   tool writes no placeholder, so *quality_framework_config.yaml* is true from its first commit.
 3. **The framework is pinned at a release.** The submodule's checkout must be
    at a release tag (*v&lt;major&gt;.&lt;minor&gt;.&lt;patch&gt;*); the setup stages
    that pin and *.gitmodules* — the pin *verify_framework_integrity_gate*
    requires.
-4. **What it writes.** *qf.yaml* (the layout of *examples/login-product*;
+4. **What it writes.** *quality_framework_config.yaml* (the layout of *examples/login-product*;
    Archify fills the diagram slot, the framework plugins the others; the people
    CI calls in, escalation after 30 days), the two CI workflows and the
    framework feedback log copied from *templates/*, a *CODEOWNERS* naming the
    code owners for the CI file, the framework pin (*.framework* and
-   *.gitmodules*), *qf.yaml* and the architecture folder — what
+   *.gitmodules*), *quality_framework_config.yaml* and the architecture folder — what
    *verify_delivery_reviewed_gate* guards — and
    the *.gitignore* lines for *.qf/*, *.agents/*, *.claude/* and *.archify/*
    (the diagram plugin's working folders), and *.env* (the commands that
    start the author's sessions and their LLMs' keys). No work
    product — wishes, diagrams and requirements are the stages' work — and no
    empty folder.
-5. **Nothing is overwritten.** It refuses when *qf.yaml* or any file it would
+5. **Nothing is overwritten.** It refuses when *quality_framework_config.yaml* or any file it would
    write already exists, when the framework is not at a release tag, when a
-   value would make *qf.yaml* invalid, or when git would refuse the folder
+   value would make *quality_framework_config.yaml* invalid, or when git would refuse the folder
    because another account owns it and git's *safe.directory* does not name it
    — and it checks all of these before it changes anything, the git repository
    included. For a folder of another account it names both accounts and the two
@@ -2765,10 +2773,10 @@ requirements).
    occur (PARENT_NOT_SYSTEM).
 3. **Wishes have a contract.** *wish.v1*: one ```yaml wish block per wish (*id*
    W-&lt;n&gt;, *statement*, *source* — who asked, and *kind*: behaviour or
-   constraint) in *qf.yaml paths.wishes_file*.
+   constraint) in *quality_framework_config.yaml paths.wishes_file*.
 4. **One gate command.** *python gates/&lt;group&gt;/&lt;gate&gt;.py --root
    &lt;product&gt;* prints *findings.v1* on stdout. Exit 0 pass, 1 fail — a
-   missing or invalid *qf.yaml* is a finding too, so the gate fails closed —,
+   missing or invalid *quality_framework_config.yaml* is a finding too, so the gate fails closed —,
    2 wrong usage.
 5. **An unreadable diagram fails the link gate once.** One DIAGRAM_UNREADABLE
    finding per diagram the adapter cannot read, and its coverage is skipped;
@@ -2956,7 +2964,7 @@ Stage 3 (SWE.2 Software architecture) produces the tech stack, approved at
 checkpoint 3, and the component architecture derived from the approved
 architecture diagram.
 
-1. **Format.** Markdown with fenced YAML blocks, in *qf.yaml
+1. **Format.** Markdown with fenced YAML blocks, in *quality_framework_config.yaml
    paths.architecture_dir*: one ```yaml component block per component
    (*component.v1*: the node it comes from, role, responsibility, size,
    resource budget with value and unit, the requirements it meets, modes,
@@ -3040,7 +3048,7 @@ units.
    component at stage 4, the gate checks them consistent with the units and
    the architecture, and they are agreed like all other work, at the pull
    request (SWE.3 BP5: the reviewer agent and the sampled person).
-2. **Format.** One file per component, *&lt;component-id&gt;.md* in *qf.yaml
+2. **Format.** One file per component, *&lt;component-id&gt;.md* in *quality_framework_config.yaml
    paths.detailed_design_dir*, one ```yaml unit block per unit (*unit.v1*: the
    design-diagram node it comes from as *&lt;component-id&gt;#&lt;node&gt;*, name,
    responsibility, inputs, outputs, and the units of the same component it
@@ -3637,7 +3645,7 @@ and a person approves the results and answers the questions of what is wanted
    (MISSING_AGENT_REVIEW), its finding naming the reviewer's session, with
    the items the pull request asks for checked and its review record
    (INCOMPLETE_CHECKLIST), and on every pull request rule 14 calls a person
-   to — the results, a question of what is wanted, a change of *qf.yaml* or
+   to — the results, a question of what is wanted, a change of *quality_framework_config.yaml* or
    *.gitmodules*, the architecture — a person's approval of the current head
    (MISSING_PERSON_APPROVAL). On every push to the main branch, every commit it
    adds came from a merged pull request (MERGED_WITHOUT_PULL_REQUEST) whose
@@ -3703,7 +3711,7 @@ and a person approves the results and answers the questions of what is wanted
     that passed before the merge (GATES_NOT_PASSED) — blocks the release
     until it is accepted: an issue labelled *non-conformance* names it
     (*nonconformance.v1 found_in*, or *commit* for a direct push), with its
-    cause, and a person in *qf.yaml urgent_approvers*, not its author,
+    cause, and a person in *quality_framework_config.yaml urgent_approvers*, not its author,
     comments */accept-delivery* on it. *fixed_by* names what fixed it: the
     revert, or the pull request that fixed a wrong gate; a change that was
     right has nothing fixed, so its acceptance alone closes the issue
@@ -3720,7 +3728,7 @@ and a person approves the results and answers the questions of what is wanted
     is missing>* (the reviewer agent's approval, or, for a head it sent
     back, *changes requested by the reviewer agent: fix the findings and
     push*; a person's review when rule
-    14 asks for one, naming *qf.yaml review.people*, why in a few words and
+    14 asks for one, naming *quality_framework_config.yaml review.people*, why in a few words and
     what to do — *Wait: a review by alexxo (the feature's results are ready
     for your approval): approve on GitHub*; the gates that are red) or success
     *Ready to merge*. The
@@ -3760,7 +3768,7 @@ and a person approves the results and answers the questions of what is wanted
       person, always with one of five conditions no file shows — the rating
       looks too low, the meaning is unclear, beyond what was approved, cannot
       be undone, cannot be verified (or the same finding after three rounds);
-      the product's settings change (*qf.yaml*, *.gitmodules*).
+      the product's settings change (*quality_framework_config.yaml*, *.gitmodules*).
     - *Always for the architecture* (checkpoint 3's ground).
 
     Nothing else is: a changed detailed design, unit and integration tests
@@ -3782,9 +3790,14 @@ and a person approves the results and answers the questions of what is wanted
     saw only the statement and acceptance criteria of the requirements the
     pull request proves, and the glossary — never the tests or the code
     (*agent/expect_cases_prompt.md*) — lists the cases each criterion needs
-    tested: the case it states, its limits and the failures it implies, one
-    plain line each. The reviewer agent copies the list into its record's
-    *expected* and gives each case the test that checks it, or *missing*. A
+    tested: the case it states, and the limits and failures its words set —
+    a number in an example is not a limit — one plain line each. The watcher
+    numbers the cases (*.qf/reviews/&lt;n&gt;-&lt;sha&gt;.cases.yaml*), each
+    with the test the last approval found when that test's file is unchanged
+    since; the reviewer agent gives the test of the others, or *missing*, and
+    *post_review_tool --described* puts the cases with their tests into the
+    record's *expected*, with the described tests and stories: the reviewer
+    agent never copies a list. A
     missing case is a finding for the tester; a case the reviewer agent holds
     wrong shows a criterion read two ways, and it asks for a person
     (condition 2). REVIEW_EXPECTED_CASES_MISSING rejects a record with no
@@ -3793,7 +3806,7 @@ and a person approves the results and answers the questions of what is wanted
     *What the person sees.* Once the reviewer agent has approved the head, CI
     posts the checkpoint-4 review as a comment on the pull request
     (*post_checkpoint_review_tool*), after the verification report, mentioning
-    *qf.yaml review.people* so the host notifies them, readable without code:
+    *quality_framework_config.yaml review.people* so the host notifies them, readable without code:
     what the pull request does (the record's *summary*), why they are asked in
     one plain sentence, and how to answer; then the questions, each with a
     pair of boxes; the head and the files folded at the end under *Details for
@@ -3822,7 +3835,12 @@ and a person approves the results and answers the questions of what is wanted
     temporary folders outside the product, each holding nothing but those
     files, copied from the head,
     without the reviewer's token, the instructions in the prompt, so no
-    session has a path to the requirements. A test file or a design
+    session has a path to the requirements. Each session takes a small
+    portion — 5 test files, 2 designs or 10 requirements — with a checklist
+    the watcher makes of every test, design and criterion; an answer refused
+    or leaving one out is asked once more, told why. The three prompts carry a
+    worksheet — the method, good and bad examples — so a small model does the
+    work: what the answers hold is checked by the watcher, not trusted. A test file or a design
     described before, with the same content and the same instructions, keeps
     its description (*.qf/reviews/described/*, by its content), and a
     requirement keeps its expected cases while its statement, its criteria
@@ -3891,7 +3909,7 @@ joins the main branch, and a release is recorded as the official baseline.
    changes from an *arch/* branch, the stack from *checkpoint/3*) and *verify_architecture_tests_gate* (an
    architecture pull request contains no code).
 4. **The configuration items.** Every path declared in *qf.v1* plus the
-   framework pin and *qf.yaml* itself; a product may add items in *qf.v1
+   framework pin and *quality_framework_config.yaml* itself; a product may add items in *qf.v1
    config_items*, never remove the framework's. *check_config_items_gate*
    requires every item to exist and be tracked by git — none missing,
    untracked or ignored; an empty folder counts as missing.
@@ -3937,8 +3955,8 @@ on a staging deployment, against what the customer wished for, and the
 architect accepts or rejects the release on the customer's behalf (seal 5).
 
 1. **Seal 5 is the architect's review, for the customer.** Checkpoint 5:
-   qf.yaml *review.architect* approves the release pull request from
-   *checkpoint/5* on the code host on behalf of qf.yaml *customer*, or
+   quality_framework_config.yaml *review.architect* approves the release pull request from
+   *checkpoint/5* on the code host on behalf of quality_framework_config.yaml *customer*, or
    requests changes with the reason; the customer needs no host account.
    *record_checkpoint_tool* merges the approved head; the merge covers the
    release record and the validation record as that head holds them, so a
@@ -4197,11 +4215,11 @@ label together.
   → § 5 *The rule that holds it together*.
 - **One slot table for every plugin** (2026-10-02). *Chosen:* every stage is
   a slot and every external skill set a plugin filling slots, configured in
-  one table in *qf.yaml*. *Not taken:* a separate method-provider contract
+  one table in *quality_framework_config.yaml*. *Not taken:* a separate method-provider contract
   next to a diagram-tool setting. → § 5 *Slots and plugins*.
 - **Plugin versions are not tracked** (2026-10-05). *Chosen:* the gates prove
   the work product, whatever produced it. *Not taken:* pinning plugins in a
-  lockfile (*skills-lock.json*), then in *qf.yaml* with commits and hashes —
+  lockfile (*skills-lock.json*), then in *quality_framework_config.yaml* with commits and hashes —
   machinery that proves nothing the gates do not. → § 5 *Slots and plugins*.
 - **Plugins are tools on the person's machine** (2026-10-05). *Chosen:* the
   person installs them; an *environment.yaml* (never committed) or the
@@ -4236,7 +4254,7 @@ label together.
   matching words automatically (a guess).
 - **The tech stack is a work product of stage 3** (2026-10-04). *Chosen:*
   *stack.v1*, proposed by the agent after the requirements and approved at
-  checkpoint 3. *Not taken:* the stack in *qf.yaml* (human-owned
+  checkpoint 3. *Not taken:* the stack in *quality_framework_config.yaml* (human-owned
   configuration, valid before any stack exists); choosing the stack before the
   requirements (it depends on them) or after the architecture (the components
   depend on it).
@@ -5111,7 +5129,7 @@ label together.
 - **Environment, logging and security after the core** (2026-10-10, D17
   option A). *Not taken:* B — before the core test-first path.
 - **Environment read patterns** (2026-10-10, D18 option A). *Chosen:* in the
-  stack. *Not taken:* B — in *qf.yaml*.
+  stack. *Not taken:* B — in *quality_framework_config.yaml*.
 - **Declaring the variables** (2026-10-10, D19 option B). *Chosen:*
   *env_variable.v1* records. *Not taken:* A — *.env.example* with comments
   (cannot carry *required* and valid values reliably); C — records plus a
@@ -5412,7 +5430,7 @@ label together.
   | Q2 | A pull request is merged while its gates are red, or before CI finished | 5 | 8 | 5 | 200 | The merged pull request's head had a passing gates check | 5·8·2 = 80 |
   | Q3 | A pull request is merged without the review it needs | 5 | 7 | 7 | 245 | The merged pull request had the approvals it needed — the reviewer agent's, and a person's on an architecture one or one rule 14 calls for | 5·7·2 = 70 |
   | Q6 | New commits arrive after the approval, and the old approval still counts | 7 | 6 | 7 | 294 | The approvals of Q3 must be of the head that was merged | 7·6·2 = 84 |
-  | Q5 | The gates are weakened inside the pull request: the CI file, the framework pin or *qf.yaml* changed | 3 | 9 | 7 | 189 | A pull request that changed the CI file, the framework pin or *qf.yaml* had a person's approval, and the pin is a framework release | 3·9·3 = 81 |
+  | Q5 | The gates are weakened inside the pull request: the CI file, the framework pin or *quality_framework_config.yaml* changed | 3 | 9 | 7 | 189 | A pull request that changed the CI file, the framework pin or *quality_framework_config.yaml* had a person's approval, and the pin is a framework release | 3·9·3 = 81 |
   | Q4 | The review is not independent: the reviewer agent runs with the coder's session or token | 3 | 7 | 8 | 168 | Medium: no measure | — |
   | Q9 | CI is broken or down, and someone merges anyway | 3 | 7 | 5 | 105 | Medium: no measure | — |
   | Q8 | Pull requests green alone leave the main branch red together | 5 | 5 | 3 | 75 | Low | — |
@@ -5475,7 +5493,7 @@ label together.
   *Chosen:* D1 A — the delivery is accepted on an issue labelled
   *non-conformance* (*nonconformance.v1*) naming it, with the cause in the
   issue and the fix in *fixed_by*, by a person's command on the issue.
-  D2 A — the person is one of *qf.yaml urgent_approvers*, already declared
+  D2 A — the person is one of *quality_framework_config.yaml urgent_approvers*, already declared
   for decisions outside the normal path; never the author, an agent or a
   bot. D3 A — a gates check counts only if it finished before the merge.
   D4 — the same acceptance clears every finding of a change that reached the
@@ -5487,7 +5505,7 @@ label together.
   (FB-28), never clears a revert, and leaves C4 open; D1 C, a revert found
   automatically, brittle with squash merges for little over D1 A; D2 B, any
   person but the author, the weakest proof against C3; D2 C, a new role in
-  *qf.yaml*; D3 B, every passing re-run, which keeps C4. The wording "until
+  *quality_framework_config.yaml*; D3 B, every passing re-run, which keeps C4. The wording "until
   it is reverted or reviewed" was not true: a revert alone never cleared it.
   → § 5 stage 9, rule 12.
 
@@ -5730,7 +5748,7 @@ label together.
   and R5: a weakened test and a disputed finding still call the person, as
   questions of what is wanted. D3 B with R6: a gate keeps the CI file to the
   framework's template, a pin to a released tag needs no person, and
-  qf.yaml and .gitmodules — settings a person can read — still do. For the
+  quality_framework_config.yaml and .gitmodules — settings a person can read — still do. For the
   experience: U1 A, the results on GitHub with the gesture the person
   already knows, tick then approve; U2 A, a question during the build is
   answered before more is built on it, as a comment the agent opens; U3 A,
@@ -5840,8 +5858,8 @@ label together.
   paste). A copy needs a proof, and the proof was checked only in CI and only
   for the copies a pull request changed; the customer at checkpoint 5 needed a
   host account. *Chosen:* the work of checkpoint *n* travels from branch
-  *checkpoint/n*; qf.yaml *review.architect* approves its head on the host —
-  at checkpoint 5 on behalf of qf.yaml *customer*; the agent merges with a
+  *checkpoint/n*; quality_framework_config.yaml *review.architect* approves its head on the host —
+  at checkpoint 5 on behalf of quality_framework_config.yaml *customer*; the agent merges with a
   merge commit only after that approval and a *Ready to merge* sign
   (*record_checkpoint_tool*), and the merge is the record. Every gate reads it
   from git, offline; *verify_delivery_reviewed_gate* checks the latest merge
@@ -5954,7 +5972,9 @@ label together.
   review's rules — S 3, O 3, D 5 — 45; the next push is reviewed under the
   new rules, and the gates of the new version run on the carried head.
   *Not taken:* carrying an approval over a main merge that brings other
-  product files — they may change what the pull request's code calls; keying
+  product files — they may change what the pull request's code calls (taken
+  since, for files now as they are on the default branch: *A review costs
+  what its judgement needs*); keying
   stories without the instructions — a changed instruction would never
   reach a kept story.
 - **A later round reviews what changed** (2026-11-17, FB-90 of
@@ -6084,6 +6104,47 @@ label together.
   lines only (an approval from a session that changed the work would still
   count, whatever the cause); the watcher only (author sessions stay
   exposed).
+
+- **A review costs what its judgement needs** (2026-12-05, forensics of
+  Create_00 pull request #39: $26 of reviewer sessions, $12 of them
+  re-approvals after a merge of main, about $2 per approval copying lists by
+  hand; S 5, O 9, D 3 — 135, high). *Chosen:* (1) an approval carries over
+  when every file changed since the approved head is the framework's
+  feedback log (also when the pull request changes it), the pin the pull
+  request does not change, or a file now as it is on the default branch,
+  reviewed there — also across a release that changes the reviewer's method
+  (Alex D151 A); (2) when an approval exists but cannot carry over, the
+  watcher's line and the first line of the review's log name the files that
+  stopped it (D152 A); (3) the reviewer agent writes only its judgement —
+  person, findings, gaps, summary and the test of each expected case not
+  kept from the last approval — and *post_review_tool --described* adds the
+  watcher's lists (D153 B); (4) the watcher checks the reviewer's
+  preconditions once, and the session skips them (D154); (5) the three
+  describe sessions run on a small model chosen per product, with a
+  worksheet, small portions, a checklist and one re-ask (D155 A). Replayed on
+  #39: 3 of 4 re-approval rounds skipped; a small model with the worksheet
+  described all 87 tests, listed every criterion's cases without invented
+  limits and told every design, for some $0.04 per helper and head. Risks
+  kept: a file merged from main that changes what the pull request's code
+  calls — S 5, O 2, D 3 — 30; CI runs every gate on the carried head, and the
+  file was reviewed on main. A small model misses a sharper point an
+  expensive one finds — S 4, O 4, D 4 — 64; the reviewer still reads the
+  tests and criteria itself. *Not taken:* carrying over when the CI file
+  matches the template (it never does byte for byte; the log line shows if
+  it is ever needed); waking a session stopped by the usage limit (rare
+  when the limit is watched).
+- **Every task's model in one file** (2026-12-05, Alex D156 A, D157 A).
+  The models were inside the command lines of two *.env* files, one per
+  side, so no team saw in one place which model does what, and a weaker
+  reviewer was one edit away for whoever held the file. *Chosen:* the
+  product's committed *llm_models_config.yaml*, every task required, each
+  command's *{model}* filled from it; a change is a settings change a person
+  reviews; the person's side reads it from the default branch. The product's
+  settings file is named for what it is, *quality_framework_config.yaml*
+  (formerly *qf.yaml*; the old name alone stops with the rename to make).
+  *Not taken:* one file in each person's home folder — not in git, empty
+  for a new team, different per computer; the commands as they were, with a
+  command that prints the combined table — two sources stay two sources.
 
 ### A.9 Configuration management stage — stage 10
 
@@ -6219,7 +6280,7 @@ label together.
 
 - **A person's values** (2026-10-12, D65 option A). *Chosen:* required
   arguments, which the agent asks the person for. *Not taken:* B —
-  placeholders in *qf.yaml* for the person to edit, which look like real
+  placeholders in *quality_framework_config.yaml* for the person to edit, which look like real
   approvers until someone notices.
 - **The code host's settings** (2026-10-12, D66 option A). *Chosen:* the tool
   prints the steps and the person takes them; the gates check the result.
@@ -6503,7 +6564,7 @@ says how it compares with our practices; it is an analysis, not a decision.
 | | |
 |---|---|
 | **Rule** | The product declares in `stack` its lint, format and static-analysis commands, with pinned tool versions; each must pass with zero errors. |
-| **Evidence** | The `stack` entries in `qf.yaml`; the pinned versions; the CI log. |
+| **Evidence** | The `stack` entries in `quality_framework_config.yaml`; the pinned versions; the CI log. |
 | **Gate** | `check_stack_commands_gate`: runs each declared command and requires exit 0; fails on a missing declaration or an unpinned version. |
 | **Relationship to ours** | Equals #25, plus static analysis. |
 
@@ -6695,7 +6756,7 @@ rows are added, so rows 42–47 appear inside the stage they belong to.
 | 10 | Inspectability | Traceability matrix REQ ↔ test ↔ code, no orphans, published per release | 1 → 5 | report · `markers.v1` | — | `verify_tests_to_code_link_gate` + report | 🟡 gate ✅; the report is uploaded by CI but not retained per release | Philosophy § 3.1.C #1: "Every REQ UID appears in the matrix with at least one linked test; every REQ UID traces to both test and implementation; no orphan REQs, tests, or code items; no gaps reported." · Philosophy § 3.1.C #1 Control: "Publish matrix to GitHub Pages after each merge and archive per release" |
 | 42 | Requirements-driven development | Requirements are derived from the approved diagram: every diagram element has a requirement (`DERIVED_FROM` names it), and every `REQ-ARCH` names an element that exists | 1 → 7 | `REQ-*.md` + diagram · `requirement.v1`, `diagram.v1` | qf-requirements | `verify_requirements_to_diagram_link_gate` *(new)* | ❌ `mermaid-intake` skill prose; the overview report infers `DERIVED_FROM` but gates nothing | **Added by decision** — 2026-09-30, Alex: the check existed on `main` with no practice behind it (§ 3.3). No Philosophy text yet; to be written during migration |
 | 43 | Requirements-driven development | Diagrams are approved by a human before requirements are derived from them | 1 | approval record on disk *(new)* — e.g. a commit trailer or approval file, because an approval typed in chat cannot be checked | human + diagram plugin | `verify_diagram_approval_gate` *(new)* | ❌ `APPROVE FLOWCHART` / `APPROVE SEQUENCE` tokens exist only in chat | **Added by decision** — 2026-09-30, Alex: the check existed on `main` with no practice behind it (§ 3.3). No Philosophy text yet; to be written during migration |
-| 44 | Inspectability | Every requirement is tested at least at the V level paired with its type (e.g. `ARCH` → system, `NFR-PERF` → acceptance) | 1 → 5/6/7 | tests · `qf.yaml` paired levels | qf-tdd | `verify_tests_to_requirements_link_gate` | ✅ `check-traceability.sh` paired-level coverage | **Added by decision** — 2026-09-30, Alex: the check existed on `main` with no practice behind it (§ 3.3). No Philosophy text yet; to be written during migration |
+| 44 | Inspectability | Every requirement is tested at least at the V level paired with its type (e.g. `ARCH` → system, `NFR-PERF` → acceptance) | 1 → 5/6/7 | tests · `quality_framework_config.yaml` paired levels | qf-tdd | `verify_tests_to_requirements_link_gate` | ✅ `check-traceability.sh` paired-level coverage | **Added by decision** — 2026-09-30, Alex: the check existed on `main` with no practice behind it (§ 3.3). No Philosophy text yet; to be written during migration |
 | 45 | Requirements-driven development | The `REFINES` decomposition graph is valid: every parent exists, nothing refines itself, no cycles | 1 | `REQ-*.md` · `requirement.v1` | qf-requirements | `check_requirements_contract_gate` | ✅ `check-relations.sh` | **Added by decision** — 2026-09-30, Alex: the check existed on `main` with no practice behind it (§ 3.3). No Philosophy text yet; to be written during migration |
 | 46 | Requirements-driven development | A generated requirements overview exists and matches the corpus | 1 | `requirements-overview.md` | qf-requirements | `check_requirements_overview_gate` | ✅ `check-traceability.sh --report --overview --check` | **Added by decision** — 2026-09-30, Alex: the check existed on `main` with no practice behind it (§ 3.3). No Philosophy text yet; to be written during migration |
 | 48 | Requirements-driven development | Every requirement states its impact on the operating environment — the hardware, OS, network or neighbouring systems it touches, or "none" *(ASPICE SWE.1)* | 1 → 7 | `REQ-*.md` field `ENVIRONMENT:` · `requirement.v1` | qf-requirements | `check_requirements_contract_gate` | ❌ | **Proposed by Claude, pending review** — 2026-09-30, to close an ASPICE SWE.1 level-1 gap (base practices quoted from memory). Wording is Claude's, not Alex's |
@@ -6726,7 +6787,7 @@ rows are added, so rows 42–47 appear inside the stage they belong to.
 | 22 | Logging | Structured logging: start/end/error events with required fields; an integration test asserts them | 4 → 5 | code + integration test | qf-tdd | `verify_log_events_gate` | ✅ `check-traceability.sh --check-logging` (token-level) | Philosophy § 3.3.B #3: "Key log events (start / end / error) are emitted by the feature; at least one integration test asserts on these log events per feature." |
 | 23 | Testability · across environments and configurations | Environment/config awareness: every variable in `.env.example`; fail-fast validation tested | 4 → 5 | `.env.example` + config test | qf-tdd | `check_env_config_gate` *(new)* | ❌ skill prose only | Philosophy § 3.3.B #4: "`.env.example` lists every required env var; config tests assert fail-fast on missing/invalid vars." |
 | 24 | Version control discipline | Conventional Commits carrying a REQ UID; one feature branch per REQ | 4 | commits, branch names | — | `check_commit_conventions_gate` (git hooks + CI) | ✅ `check-commit-message.sh`, `check-commit-range.sh`, `check-branch-name.sh` | Philosophy § 3.3.C #1: "All commits follow Conventional Commits; each commit references issue/REQ UID; no WIP commits on `main`." · Philosophy § 3.3: "Each feature branch maps to a requirement UID for traceability" |
-| 25 | Static analysis | Linter and formatter pass with zero errors, configured once | 4 | `stack.lint` in `qf.yaml` | — | `check_lint_gate` *(new)* | ❌ declared in `build-pipeline.yaml`, never executed | Philosophy § 3.3.C #2: "Config files present at repo root with rules matching team standard and versions pinned in lockfile; CI log shows zero lint errors and zero format diffs on the PR commit." |
+| 25 | Static analysis | Linter and formatter pass with zero errors, configured once | 4 | `stack.lint` in `quality_framework_config.yaml` | — | `check_lint_gate` *(new)* | ❌ declared in `build-pipeline.yaml`, never executed | Philosophy § 3.3.C #2: "Config files present at repo root with rules matching team standard and versions pinned in lockfile; CI log shows zero lint errors and zero format diffs on the PR commit." |
 | 26 | Testability · reusable test suite | Test evidence (JUnit + coverage) produced every run and retained per release; coverage ≥ threshold | 4 → 5 | reports | — | `verify_test_evidence_gate` *(new)* | ❌ | Philosophy § 3.3.C #3: "Coverage meets or exceeds the defined threshold (e.g., 80%); JUnit + coverage reports are generated for every CI run and retained per release for traceability." |
 | 51 | Modularity | Design and code are consistent: every module and port declared in the design exists in the code, and the code declares none the design lacks *(ASPICE SWE.3)* | 4 → 5 | design doc + code | qf-tdd | `verify_code_to_design_link_gate` *(new)* | 🟡 `check-module-structure.sh` covers modules ↔ directories; ports are not checked | **Proposed by Claude, pending review** — 2026-09-30, to close an ASPICE SWE.3 level-1 gap (base practices quoted from memory). Wording is Claude's, not Alex's |
 

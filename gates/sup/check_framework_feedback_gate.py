@@ -1,6 +1,7 @@
 """check_framework_feedback_gate — principle #47: weaknesses logged, framework bumps accounted for.
 
-The framework feedback log, qf.yaml paths.framework_feedback_file, keeps main's
+The framework feedback log, quality_framework_config.yaml paths.framework_feedback_file, keeps
+main's
 two checks (decision 9 of the quality assurance stage). Every ### FB-<n> entry
 under its ## Log heading has every field of the template, a known severity and
 class, and no placeholder left (INCOMPLETE_FEEDBACK_ENTRY) — or, once filed as an

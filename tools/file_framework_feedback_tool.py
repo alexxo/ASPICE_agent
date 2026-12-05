@@ -1,6 +1,6 @@
 """File a framework feedback entry as an issue of the framework's repository (principle #47).
 
-The product's log, qf.yaml paths.framework_feedback_file, is its own record;
+The product's log, quality_framework_config.yaml paths.framework_feedback_file, is its own record;
 an issue of the framework's repository is the channel that reaches the
 framework from any machine (FB-91). This files one entry, written in full from
 the log's template, as an issue of the framework's GitHub repository (the URL

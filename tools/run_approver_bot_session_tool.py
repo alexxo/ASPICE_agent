@@ -96,9 +96,12 @@ from tools.read_product_config_tool import (  # noqa: E402
 )
 from tools.start_session_tool import (  # noqa: E402
     SessionError,
+    default_ref,
+    filled,
     labelled,
     person_env_file,
     read_env,
+    read_llm_models,
 )
 from tools.validate_contract_tool import validate  # noqa: E402
 
@@ -180,17 +183,23 @@ def choose_mode(bot: ApproverBotConfig, ask=input, out=print) -> str | None:
     return None
 
 
-def approver_bot_command(values: dict[str, str]) -> Callable[[str], list[str]]:
+def approver_bot_command(
+    values: dict[str, str], models: dict[str, str] | None = None
+) -> Callable[[str], list[str]]:
+    """The chat's command from the person's .env, its {model} filled from the
+    product's llm_models_config.yaml as merged on the default branch."""
     template = values.get(SETTING)
     if not template:
         raise SessionError(
             f"No command starts the approver_bot: set {SETTING} in {person_env_file()}, the "
-            "agent's interactive command line with {prompt} where the prompt goes, e.g. "
-            "'claude {prompt}' (QUICKSTART, the approver_bot)."
+            "agent's interactive command line with {model} where the model goes and {prompt} "
+            "where the prompt goes, e.g. 'claude --model {model} {prompt}' (QUICKSTART, the "
+            "approver_bot)."
         )
     parts = shlex.split(template)
     if not any("{prompt}" in part for part in parts):
         raise SessionError(f"The command in {SETTING} has no {{prompt}}.")
+    parts = filled(parts, "approver_bot", models, str(person_env_file()), SETTING)
     return lambda prompt: [part.replace("{prompt}", prompt) for part in parts]
 
 
@@ -251,18 +260,19 @@ def run(
     config = read_product_config(root)
     if not config.review_approver_bot:
         raise SessionError(
-            "qf.yaml review.approver_bot names no account: the approver_bot needs one of its "
-            "own (QUICKSTART, the approver_bot)."
+            "quality_framework_config.yaml review.approver_bot names no account: the "
+            "approver_bot needs one of its own (QUICKSTART, the approver_bot)."
         )
     bot = read_approver_bot_config(config.root)
     mode = choose_mode(bot, ask, out)
     if mode is None:
         return 0
     values = read_env((home / ".aspice_agent_secrets" / ".env") if home else person_env_file())
-    command = approver_bot_command(values)
+    models = read_llm_models(config.root, default_ref(config.root))
+    command = approver_bot_command(values, models)
     token = approver_bot_token(home)
     memory_ready(config, bot)
-    same_model(bot, mode, command, values, out)
+    same_model(bot, mode, command, values, out, models)
     framework = config.framework_dir.resolve().as_posix()  # its allowlist needs it in full
     prompt = (
         f"Follow {framework}/agent/run_approver_bot_agent.md. <framework> is {framework}: "
@@ -306,21 +316,26 @@ def _chats(config, argv, session_env, mode, start, sleep, out, stopping, marker)
         out(f"The chat took {RESTART_AFTER} decisions: a fresh one starts.")
 
 
-def same_model(bot: ApproverBotConfig, mode: str, command, values: dict, out=print) -> bool:
+def same_model(
+    bot: ApproverBotConfig, mode: str, command, values: dict, out=print, models=None
+) -> bool:
     """Warn when the approver_bot would take red lines on the orchestrator's model: one
     model's blind spot passes both (R4). True when it warned."""
     if not bot.standard or mode != "bot_decides_all":
         return False
-    other = values.get("QF_COMMAND_TO_START_ORCHESTRATOR_SESSION")
-    if not other:
-        return False
     mine = model_of(command("x"))
-    theirs = model_of([w.replace("{prompt}", "x") for w in shlex.split(other)])
+    if models is not None:
+        theirs = models["orchestrator"]
+    else:
+        other = values.get("QF_COMMAND_TO_START_ORCHESTRATOR_SESSION")
+        if not other:
+            return False
+        theirs = model_of([w.replace("{prompt}", "x") for w in shlex.split(other)])
     if mine != theirs:
         return False
     out(
         f"Warning: the approver_bot runs on the orchestrator's model ({mine}) and decides red "
-        f"lines: name another with --model in {SETTING} (~/.aspice_agent_secrets/.env)."
+        "lines: name another for approver_bot in llm_models_config.yaml."
     )
     return True
 

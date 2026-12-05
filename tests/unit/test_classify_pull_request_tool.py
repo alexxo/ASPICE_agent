@@ -94,8 +94,16 @@ def test_the_architecture_always_calls_a_person(product):
 
 
 def test_the_products_settings_call_a_person(product):
-    review = _classify(product, ["qf.yaml", ".gitmodules"])
-    assert review.reasons == ("changes the product's settings (.gitmodules, qf.yaml)",)
+    review = _classify(product, ["quality_framework_config.yaml", ".gitmodules"])
+    assert review.reasons == (
+        "changes the product's settings (.gitmodules, quality_framework_config.yaml)",
+    )
+
+
+def test_the_models_file_calls_a_person(product):
+    """D6 A: a branch cannot choose a model on its own."""
+    review = _classify(product, ["llm_models_config.yaml"])
+    assert review.reasons == ("changes the product's settings (llm_models_config.yaml)",)
 
 
 def test_a_gap_the_reviewer_agent_approved_is_a_question_of_what_is_wanted(product):

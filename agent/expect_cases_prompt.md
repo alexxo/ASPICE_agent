@@ -33,14 +33,38 @@ what must be tested before you would believe it holds.
 
 - **Never open a test, the code, a design or a diagram.** Read only
   `criteria.yaml` and the glossary.
-- **Per criterion:** the case it states, then the limits (just below, at and
-  just above a number; empty, first, last) and the failures it implies (the
-  input refused, the service down, the action repeated). Only cases the
-  criterion's words support: a case you would merely like is not expected.
+- **Per criterion:** the case it states, then the limits and the failures its
+  words set — as *How to work* below says. Only cases the criterion's words
+  support: a case you would merely like is not expected.
 - **One line per case**, in plain words with the values, so a person can
   read it: "a 3rd failed sign-in locks the account", not "boundary test".
 - A criterion you can read two ways: list the case of each reading, and say
   so in the case ("if the lock is at the 3rd failure: …").
+
+## How to work, criterion by criterion
+
+Each criterion has a kind: `case: happy`, `case: edge` or `case: error`.
+
+1. **Always:** one case that is the criterion itself, with its values.
+2. **A number in a given or then is an example, not a limit.** "a list of 120
+   orders gives 120 shipping rows" does not make 119 or 121 a case. Add just below / at
+   / just above only when the criterion's words set a threshold: "at most",
+   "at least", "more than", "fewer than", "up to", "within", "after N".
+3. **happy:** usually the one case. Add a second only for a second reading of
+   the words, or a value list the criterion names ("pause, add, remove" →
+   one case listing them all, not one case each).
+4. **edge:** the edge it states; just below and just above only for a
+   threshold as in 2.
+5. **error:** the failure it states, and what must NOT happen then (nothing
+   written, the run stops) when the words say so.
+6. Never: empty / first / last / a mixed batch, unless the criterion's words
+   mention them. Most criteria need 1 case, a few 2 or 3.
+
+Bad (do not write): for "10 orders, 3 of them urgent → 3 shipped first":
+"10 orders with 2 urgent ship 2 first (just below)" — 3 was an example.
+Good: "10 orders of which 3 are urgent ship exactly those 3 first".
+Good, for "an import of more than 500 orders stops": "501 orders stop the
+import", "500 orders do not stop it".
 
 ## Output
 

@@ -12,7 +12,7 @@ description: "Rules for decision records: one file per non-obvious choice of the
 
 ## What it governs
 
-The decision records in *qf.yaml paths.decisions_dir*: every non-obvious choice
+The decision records in *quality_framework_config.yaml paths.decisions_dir*: every non-obvious choice
 of the architecture — the tech stack first — and of the detailed design and the
 build, written down with the alternatives that were weighed, so a reader later
 knows not only what was chosen but why.

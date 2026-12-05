@@ -1,7 +1,8 @@
 """verify_baseline_gate — SUP.8 BP5, BP6, BP7: every release is a complete, consistent baseline.
 
 A release is proposed as a pull request that adds a release record (release.v1)
-to qf.yaml paths.releases_dir, and tagged v<version> after its merge (decisions
+to quality_framework_config.yaml paths.releases_dir, and tagged v<version> after its merge
+(decisions
 1 and 2 of the configuration management stage). Every record follows release.v1
 and is named <version>.yaml (INCOMPLETE_RELEASE_RECORD). A record not yet
 tagged — the release being proposed — has the version the Conventional Commits

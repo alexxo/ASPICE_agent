@@ -5,7 +5,7 @@ A non-conformance is an issue labelled non-conformance whose body holds one
 resolution stage). While a release is proposed, every closed one has its block
 and names, with fixed_by, a merged pull request that fixed it
 (NONCONFORMANCE_WITHOUT_FIX) — or, for a delivery that reached the main branch
-without the desk and was right, its acceptance closes it: a person in qf.yaml
+without the desk and was right, its acceptance closes it: a person in quality_framework_config.yaml
 urgent_approvers, not the author of the pull request it names, commented
 /accept-delivery on it, so nothing was fixed (rule 12 of the quality assurance
 stage). Without a release there is nothing to check.

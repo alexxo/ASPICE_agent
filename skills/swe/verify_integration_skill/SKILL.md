@@ -15,7 +15,7 @@ description: "Rules for component and integration verification (SWE.5): the inte
 The tests of the big pieces: each component on its own, through its own
 interfaces with test doubles on the other side (component tests), and the
 components joined along the approved sequence diagrams (integration tests).
-They live in *qf.yaml paths.integration_tests_dir*, in files matching the
+They live in *quality_framework_config.yaml paths.integration_tests_dir*, in files matching the
 integration suite's *test_files*, and run in the plan's *integration* suite.
 The assembler writes them and the plan's integration section; the coder then
 changes the code until they pass and never touches a test.

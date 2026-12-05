@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://quality-framework/contracts/env_variable_contract.v1.schema.json",
   "title": "env_variable.v1",
-  "description": "One environment variable the product's code reads (principle #23), declared with the detailed design. Stored as a fenced ```yaml env_variable block in qf.yaml paths.env_variables_file; this schema validates one block. That a name is declared once is a rule of check_detailed_design_contract_gate; that every variable the code reads is declared, every declared one is read and every required one has a passing test naming it with @env are rules of check_env_config_gate.",
+  "description": "One environment variable the product's code reads (principle #23), declared with the detailed design. Stored as a fenced ```yaml env_variable block in quality_framework_config.yaml paths.env_variables_file; this schema validates one block. That a name is declared once is a rule of check_detailed_design_contract_gate; that every variable the code reads is declared, every declared one is read and every required one has a passing test naming it with @env are rules of check_env_config_gate.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "description", "required", "example", "valid"],

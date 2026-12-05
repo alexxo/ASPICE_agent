@@ -223,7 +223,9 @@ def test_a_routine_question_is_approved_with_its_record(product, tmp_path):
 
 def test_a_red_line_is_posted_as_the_persons_question(product, tmp_path):
     head = git_head(with_bot(product, modes=ALL))
-    pull = pull_request(1, head, files=["qf.yaml"], reviews=[review(AGENT, head)])
+    pull = pull_request(
+        1, head, files=["quality_framework_config.yaml"], reviews=[review(AGENT, head)]
+    )
     said, posted = _decide(product, tmp_path, pull, mode="bot_decides_all")
     event, body = posted[0][3], posted[0][4]
     assert event == "COMMENT" and "verdict: ask_person" in body

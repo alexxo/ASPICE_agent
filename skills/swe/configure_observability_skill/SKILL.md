@@ -16,7 +16,7 @@ description: "Rules for observability definitions (principles #37-#39): every ob
 The alerts, dashboards and health checks that watch the product in operation.
 What watches a feature is a requirement: its observability requirement lists
 the events it emits and, in *watched_by*, what watches it (stage 2). The
-bridge tester writes the definitions as files in *qf.yaml
+bridge tester writes the definitions as files in *quality_framework_config.yaml
 paths.observability_dir*, in the format of the product's observability
 platform; each names the requirement it serves with *@sdoc[&lt;REQ-UID&gt;]* in a
 comment or label. Deploying them is part of the release.

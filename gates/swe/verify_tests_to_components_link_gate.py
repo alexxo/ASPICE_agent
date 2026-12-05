@@ -1,7 +1,7 @@
 """verify_tests_to_components_link_gate — SWE.5 BP2, BP3, BP5: every component tested on its own.
 
 Every component of role component has a passing component test: a file under
-qf.yaml paths.integration_tests_dir naming it as @component[<id>], with at
+quality_framework_config.yaml paths.integration_tests_dir naming it as @component[<id>], with at
 least one passed result in the integration suite (decisions 2, 4 and 12 of the
 integration stage); no @component names a component that does not exist. Every
 step of the plan's integration order has a passing test among its selection —

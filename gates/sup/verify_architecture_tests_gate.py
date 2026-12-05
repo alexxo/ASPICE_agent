@@ -1,6 +1,7 @@
 """verify_architecture_tests_gate — principle #4, SWE.2 BP5: an architecture PR holds no code.
 
-A pull request that changes qf.yaml paths.architecture_dir changes nothing under
+A pull request that changes quality_framework_config.yaml paths.architecture_dir changes nothing
+under
 paths.code_dir (CODE_IN_ARCHITECTURE_PR): the architecture is agreed before any
 code is built on it, so its review is about the plan alone. The pull request is
 base..HEAD, as for every history gate; check_track_rule_gate keeps the rest of

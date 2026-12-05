@@ -12,7 +12,7 @@ description: "Rules for the tech stack, the first decision of SWE.2: one row per
 
 ## What it governs
 
-The product's tech stack, in *qf.yaml paths.stack_file*: the first decision of
+The product's tech stack, in *quality_framework_config.yaml paths.stack_file*: the first decision of
 the architecture, taken after the requirements are approved and before any
 component is designed. It lists every tool the product takes from outside, and
 only those; how the product is tested — the suite commands — is the
@@ -24,7 +24,7 @@ verification plan's. Every plugin generates code for it.
   database or standard) and the non-functional requirements, and the
   verification suites they name.
 - The **wishes** of kind constraint.
-- **qf.yaml** — *paths.stack_file*, *paths.decisions_dir*, and the slots of the
+- **quality_framework_config.yaml** — *paths.stack_file*, *paths.decisions_dir*, and the slots of the
   diagram and requirements plugins.
 
 ## Contract
@@ -56,9 +56,9 @@ areas, and may add its own:
 | *version_control* | Where the code and its history live | yes | GitHub |
 | *ci_cd* | What runs the gates on every push | yes | GitHub Actions |
 | *task_management* | Where faults, problems and changes are tracked | yes | GitHub Issues |
-| *requirements_engineering* | The plugin that writes the requirements | yes | the plugin in *qf.yaml*'s *create_requirements_plugin* slot |
+| *requirements_engineering* | The plugin that writes the requirements | yes | the plugin in *quality_framework_config.yaml*'s *create_requirements_plugin* slot |
 | *documentation* | How the product is documented | yes | — |
-| *diagram_tool* | The plugin that draws the diagrams | yes | the plugin in *qf.yaml*'s *create_diagram_plugin* slot |
+| *diagram_tool* | The plugin that draws the diagrams | yes | the plugin in *quality_framework_config.yaml*'s *create_diagram_plugin* slot |
 
 The areas the framework gives carry no version. Besides *areas*: the patterns
 of the code files (*code_files*), the patterns that find where the code reads an

@@ -7,7 +7,7 @@ A gate that reads the pull request's commits also takes base, the reference the
 range starts after (decision 9); without --base it comes from QF_BASE or the
 main branch.
 The result is printed in findings.v1. Exit codes: 0 pass, 1 fail — a missing or
-invalid qf.yaml is a finding too, and so is a code host that cannot be read
+invalid quality_framework_config.yaml is a finding too, and so is a code host that cannot be read
 (HOST_UNREADABLE), so the gate fails closed —, 2 wrong usage.
 """
 

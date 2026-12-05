@@ -1,4 +1,4 @@
-"""Set up a new product: its qf.yaml, its CI, its code owners, around the pinned framework.
+"""Set up a new product: its quality_framework_config.yaml, CI, code owners, around the framework.
 
 The product is the repository's root and the framework is only its git submodule
 at .framework, checked out at a release tag. The person clones the framework at a
@@ -16,10 +16,10 @@ as the submodule at .framework with the clone's origin as its URL.
 
 Every value only a person knows is a required flag, never a placeholder: the
 agent asks the person and passes the answers (decision 2). The tool stages the
-submodule's pin and writes qf.yaml, the CI workflows and the problem
+submodule's pin and writes quality_framework_config.yaml, the CI workflows and the problem
 report form copied from templates/github, the CODEOWNERS file, the framework feedback log and the
 agent's .gitignore lines — no work product and no empty folder (decision 4). It
-refuses to replace qf.yaml or overwrite any file, keeps a feedback log the
+refuses to replace quality_framework_config.yaml or overwrite any file, keeps a feedback log the
 product already has, and checks everything before it changes anything, git's
 trust in the folder included; a git step that still fails undoes the repository
 the run created (decision 5). It commits nothing, and it never changes the code
@@ -198,8 +198,11 @@ def _untrusted(root: Path) -> str | None:
 
 def _problems(root: Path, framework: Path, args: argparse.Namespace, config: dict) -> list[str]:
     """Everything that stops the setup, found before anything is changed."""
-    if (root / "qf.yaml").exists():
-        return ["qf.yaml already exists: this product is set up; nothing was changed."]
+    if (root / "quality_framework_config.yaml").exists():
+        return [
+            "quality_framework_config.yaml already exists: this product is set up; nothing was "
+            "changed."
+        ]
     untrusted = _untrusted(root)
     if untrusted:
         return [untrusted]
@@ -219,7 +222,9 @@ def _problems(root: Path, framework: Path, args: argparse.Namespace, config: dic
         if path != FEEDBACK and (root / path).exists():
             problems.append(f"{path} already exists; the setup never overwrites a file.")
     for v in validate(config, "qf"):
-        problems.append(f"qf.yaml would be invalid at {v.path or '/'}: {v.message}")
+        problems.append(
+            f"quality_framework_config.yaml would be invalid at {v.path or '/'}: {v.message}"
+        )
     for owner in args.code_owner:
         if not _OWNER.match(owner):
             problems.append(f"Code owner '{owner}' is not @login, @org/team or an e-mail.")
@@ -249,7 +254,7 @@ def create_product(root: Path, args: argparse.Namespace, framework: Path) -> lis
                 return [failed, "The git repository this run created was removed."]
             return [failed]
 
-    (root / "qf.yaml").write_text(
+    (root / "quality_framework_config.yaml").write_text(
         "# Framework configuration of this product (qf.v1), written by create_product_tool.\n"
         + yaml.safe_dump(config, sort_keys=False)
     )
@@ -266,7 +271,8 @@ def create_product(root: Path, args: argparse.Namespace, framework: Path) -> lis
         f"/{PATHS['ci_file']} {owners}\n"
         f"/{FRAMEWORK_DIR} {owners}\n"
         f"/.gitmodules {owners}\n"
-        f"/qf.yaml {owners}\n"
+        f"/quality_framework_config.yaml {owners}\n"
+        f"/llm_models_config.yaml {owners}\n"
         f"/{PATHS['architecture_dir']}/ {owners}\n"
     )
     ignore = root / ".gitignore"

@@ -68,6 +68,29 @@ A source is one word: never a space in it.
 
 A gap names where you looked.
 
+## How to work
+
+1. **Sources are ids from the files**, never a file name: `message:m3`,
+   `unit:read-orders`, `decision:D2`. Look the id up in the .sequence.json
+   (messages, units) or the .md (decisions D1, D2 …). Wrong: `source:
+   [invoice-builder.md]`.
+2. **"No answer / late" only for something outside the program:** an
+   outside service (an LLM, a web API), the network, a file or a disk, the
+   person. One unit of the program calling another unit of the same program
+   is not a wait: never write "how long X waits for Y" for that.
+3. **A gap only where a reader of this design would really get stuck:** an
+   outside call with no stated failure handling, a limit with no stated
+   behaviour past it, a step whose outcome the design leaves open. Do not ask
+   whether someone is told about something unless the design has a step that
+   tells people things.
+4. Count: usually 0 to 3 gaps per design. A design that handles its outside
+   calls has few gaps; that is a good answer, not a lazy one.
+
+Bad gap (do not write): "The design does not say how long the invoice builder
+waits for the line totaller." — both are units of the same program.
+Good gap: "The design does not say any limit on the size of the payment
+service's reply." source: [unit:call-payments, decision:D5]
+
 ## Output
 
 Write each text value that contains `: ` or ` #`, or starts with a quote,

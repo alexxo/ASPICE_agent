@@ -59,7 +59,8 @@ When in doubt, full.
 ## Steps
 
 1. **Wait for green** — start only when CI passed every gate except the ones
-   that wait for a review. Read the head's crossing sign, the commit status
+   that wait for a review. When the watcher's prompt says the crossing sign
+   showed this already, go on to step 2. Read the head's crossing sign, the commit status
    *qf/merge*
    (*gh api repos/<owner>/<repo>/commits/<head>/status*): *Wait: the
    reviewer agent's approval*, alone or with *a review by …* (a person's

@@ -1,6 +1,6 @@
 """verify_test_first_gate — SWE.4 BP1: every unit's tests came first, failed, and stayed put.
 
-Every unit of the detailed design has a stub and a test under qf.yaml
+Every unit of the detailed design has a stub and a test under quality_framework_config.yaml
 paths.code_dir, both naming it with @unit. Over the pull request's commits,
 base..HEAD (decision 9): a commit that adds or changes tests changes no
 existing code — it may only add stubs (decision 10); no unit's code is

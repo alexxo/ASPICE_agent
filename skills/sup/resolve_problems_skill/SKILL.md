@@ -22,7 +22,7 @@ product does what was agreed and the agreement is wrong, that is SUP.10.
   number is the problem's ID. Anyone who finds a defect, in operation too,
   opens one with the product's form, *.github/ISSUE_TEMPLATE/problem_report.yml*;
   no agent needs to run.
-- **qf.yaml** — *urgent_approvers*, who may authorize a critical fix.
+- **quality_framework_config.yaml** — *urgent_approvers*, who may authorize a critical fix.
 - **The tests** of every level, for the *@problem[&lt;n&gt;]* markers.
 - **The main branch's history** — a problem is fixed there from the first
   commit that holds its test.

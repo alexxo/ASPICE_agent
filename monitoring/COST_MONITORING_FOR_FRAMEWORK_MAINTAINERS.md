@@ -125,7 +125,7 @@ Open a new terminal and start Claude in `<framework repo>`.
 
 `qf.scope=framework` keeps your costs apart: the dashboard shows them as
 *framework · orchestrator*, and the **Scope** filter picks either side. They
-reach the live sections only: the framework's repository has no `qf.yaml`
+reach the live sections only: the framework's repository has no `quality_framework_config.yaml`
 and no stages, so the ledger, *Cost of a stage*, holds the product's
 sessions alone.
 

@@ -12,7 +12,7 @@ description: "Rules for the code of SWE.3 BP3: every code file names the unit it
 
 ## What it governs
 
-The code of the units, in *qf.yaml paths.code_dir*: the coder replaces each
+The code of the units, in *quality_framework_config.yaml paths.code_dir*: the coder replaces each
 stub the tester left with the real unit, until every unit test passes, then
 refactors. The code stays consistent with the detailed design in both
 directions, and its folders mirror the architecture.

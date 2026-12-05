@@ -1,6 +1,6 @@
 """verify_acceptance_to_wishes_link_gate — VAL.1 BP1, BP2, BP4: every wish has its scenario.
 
-A scenario is a file under qf.yaml paths.validation_scenarios_dir that names a
+A scenario is a file under quality_framework_config.yaml paths.validation_scenarios_dir that names a
 wish with @wish[W-<n>] (decision 5 of the validation stage). On every pull
 request, every wish has at least one scenario (MISSING_SCENARIO) and every
 marker names a wish that exists (UNKNOWN_WISH): validation is specified in

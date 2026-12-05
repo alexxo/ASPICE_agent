@@ -2,11 +2,11 @@
 #
 # Copy to .github/workflows/release.yml in the product, next to
 # quality_gates.yml. A release is a pull request from branch checkpoint/5:
-# tools/write_release_tool.py writes the release record to qf.yaml
+# tools/write_release_tool.py writes the release record to quality_framework_config.yaml
 # paths.releases_dir (the version is computed from the commits since the last
 # release, never chosen), the gates run on it, it is validated on staging
 # (tools/write_validation_record_tool.py writes the validation record), and
-# qf.yaml review.architect approves it on behalf of the customer (seal 5); the
+# quality_framework_config.yaml review.architect approves it on behalf of the customer (seal 5); the
 # agent merges it then. Only after its merge does this workflow stamp the
 # baseline: it tags the merge commit v<version> with an annotated tag, checks
 # the tag, and publishes the GitHub Release, which says who accepted it on whose

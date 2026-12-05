@@ -48,10 +48,11 @@ def product(tmp_path):
 
 
 def with_bot(root, modes=ROUTINE, criticality="high", account=BOT):
-    """qf.yaml names the approver_bot's account; approver_bot_config.yaml allows the modes."""
-    qf = yaml.safe_load((root / "qf.yaml").read_text())
+    """quality_framework_config.yaml names the approver_bot's account;
+    approver_bot_config.yaml allows the modes."""
+    qf = yaml.safe_load((root / "quality_framework_config.yaml").read_text())
     qf["review"]["approver_bot"] = account
-    (root / "qf.yaml").write_text(yaml.safe_dump(qf, sort_keys=False))
+    (root / "quality_framework_config.yaml").write_text(yaml.safe_dump(qf, sort_keys=False))
     config = {
         "criticality": criticality,
         "approver_bot_allowed_modes": list(modes),
@@ -117,7 +118,7 @@ def test_a_mode_the_configuration_does_not_allow_does_not_count(product, tmp_pat
     assert "MISSING_PERSON_APPROVAL" in _rules(product, tmp_path, monkeypatch, pull, delivery)
 
 
-RED_LINES = ["qf.yaml", "approver_bot_config.yaml", "docs/architecture/x.md"]
+RED_LINES = ["quality_framework_config.yaml", "approver_bot_config.yaml", "docs/architecture/x.md"]
 
 
 @pytest.mark.parametrize("changed", RED_LINES)
@@ -251,7 +252,7 @@ def test_otherwise_an_architecture_change_stays_the_persons(
 def test_on_standard_the_settings_stay_the_persons(product, tmp_path, monkeypatch):
     head = git_head(_stage_4(product))
     pull = pull_request(
-        1, head, files=["qf.yaml"],
+        1, head, files=["quality_framework_config.yaml"],
         reviews=[review(AGENT, head), decision(head, "bot_decides_all")],
     )  # fmt: skip
     assert _host_rules(product, tmp_path, monkeypatch, pull) == ["APPROVER_BOT_BEYOND_MODE"]

@@ -53,6 +53,56 @@ the product:
 
 A test that is switched off (skip, xfail, disabled) says so in *checks*.
 
+## How to work, test by test
+
+1. **Set-up:** list for yourself what the test prepares: files, rows, values,
+   stand-ins (fake services, fixed answers), and where each comes from. A value
+   made by a helper or fixture that is not in this file is *not shown*.
+2. **Checks:** list every `assert` (or `pytest.raises`, or an equivalent check).
+   Only these are checks. A comment, a docstring or the test's name is not a
+   check: never write in *checks* what only a comment says.
+3. **Compare:** what does the test's name, together with its set-up, make a
+   reader expect to be checked? Whatever of that no assert covers is the *not*.
+   Also put in *not*: any value that comes from a helper or fixture not shown,
+   and a stand-in that makes the result true by design.
+4. A hole counts only if a reader of the test's name would expect it to be
+   checked. Do not list things the test is plainly not about. If there is no
+   such hole, write "nothing obvious".
+
+Good *not* lines:
+- not: "It prepares three rows but checks the action of the first one only."
+- not: "It checks that the run stops, not what the stop message says."
+- not: "The run date comes from a fixture that is not shown."
+- not: "The fake service always answers yes, so it does not show that the answer is read."
+
+A bad *not* line (do not write this kind): for a test named
+test_the_file_name_has_the_date, "It checks the file name, not what the file
+holds" — the name never promised anything about the content.
+
+## One worked example (a made-up product)
+
+The file st/test_invoice_total.py:
+
+```python
+def test_the_total_adds_every_line(make_invoice):
+    """The total is the sum of all lines, rounded to cents."""
+    invoice = make_invoice(lines=[10.005, 20.0, 5.5])
+    result = run_billing(invoice)
+    assert result.status == "ok"
+    assert result.total == 35.51
+```
+
+Its entry:
+
+```yaml
+- file: "st/test_invoice_total.py"
+  test: "test_the_total_adds_every_line"
+  prepares: "An invoice with three lines of 10.005, 20.00 and 5.50, made by a helper that is not shown."
+  does: "Runs the billing on the invoice."
+  checks: "The billing ends with status ok and the total is 35.51."
+  not: "It checks one rounding case only (10.005 up to 10.01), not a value that rounds down; the invoice is made by a helper that is not shown."
+```
+
 ## Output
 
 Write each text value that contains `: ` or ` #`, or starts with a quote,

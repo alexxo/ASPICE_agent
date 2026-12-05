@@ -1,7 +1,7 @@
 # plugins
 
 The framework's **method skills**: one per stage, each filling the stage's slot
-in `qf.yaml`. A method says **how** to work a stage's work product out; the
+in `quality_framework_config.yaml`. A method says **how** to work a stage's work product out; the
 stage's rules skills (`skills/`) say what a correct one looks like, and the gates
 (`gates/`) check it. A team may fill a slot with its own method instead.
 

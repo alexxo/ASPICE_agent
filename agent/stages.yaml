@@ -3,7 +3,7 @@
 # The agent's tools read this file; nothing about a stage is hard-coded.
 #   number        the stage's position in the flow (§ 5 The ASPICE Agent — the flow)
 #   process       the ASPICE 4.1 process the stage implements
-#   slot          the qf.yaml slot whose plugin does the work (none for SUP/VAL stages)
+#   slot          the quality_framework_config.yaml slot whose plugin does the work (none for SUP/VAL stages)
 #   also_slots    other slots whose plugins the agent loads too (stage 4: the diagram
 #                 plugin draws the design diagrams)
 #   skills        the framework skills loaded next to the plugin

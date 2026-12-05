@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://quality-framework/contracts/qf_contract.v1.schema.json",
   "title": "qf.v1",
-  "description": "The framework configuration of a product, qf.yaml: where the work products live and which skill fills each stage (slots). Human-owned and valid before the agent starts. Where plugins are installed is not here — it depends on the machine (environment.v1) — and plugin versions are not tracked: the gates prove the work product, whatever produced it. The product's tech stack is a work product of SWE.2 (stack.v1).",
+  "description": "The framework configuration of a product, quality_framework_config.yaml: where the work products live and which skill fills each stage (slots). Human-owned and valid before the agent starts. Where plugins are installed is not here — it depends on the machine (environment.v1) — and plugin versions are not tracked: the gates prove the work product, whatever produced it. The product's tech stack is a work product of SWE.2 (stack.v1).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -226,7 +226,7 @@
       "minLength": 1
     },
     "config_items": {
-      "description": "The product's own configuration items, added to the framework's list (every path above and qf.yaml); never a way to remove one (SUP.8 BP1).",
+      "description": "The product's own configuration items, added to the framework's list (every path above and quality_framework_config.yaml); never a way to remove one (SUP.8 BP1).",
       "type": "array",
       "uniqueItems": true,
       "items": {

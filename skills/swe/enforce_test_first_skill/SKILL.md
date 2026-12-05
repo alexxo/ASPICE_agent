@@ -28,7 +28,7 @@ first test.
   inputs and outputs with type, range and unit of measure, and their calls.
 - The **interfaces** of the architecture, and their test doubles.
 - The **tech stack** — its *test_runner* rows, the tools a suite can run with.
-- **qf.yaml** — *paths.code_dir*, *paths.verification_plan_file*.
+- **quality_framework_config.yaml** — *paths.code_dir*, *paths.verification_plan_file*.
 - **Not** the code: the tester never reads *paths.code_dir* beyond the files it
   writes itself.
 - On a retry: the **findings** of the previous attempt.

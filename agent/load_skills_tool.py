@@ -1,6 +1,7 @@
 """Which skills does the agent load for a stage?
 
-The plugin skill that fills the stage's slot (from qf.yaml, pinned and installed
+The plugin skill that fills the stage's slot (from quality_framework_config.yaml, pinned and
+installed
 — the preconditions are checked first), the plugins of the stage's also_slots
 (stage 4 asks the diagram plugin for its design diagrams), and the framework
 skills of the stage (from agent/stages.yaml). The agent reads all of them before doing the work:

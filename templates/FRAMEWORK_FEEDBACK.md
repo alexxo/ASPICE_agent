@@ -1,7 +1,7 @@
 # Framework feedback
 
 Running log of Quality Framework weaknesses found while building this product
-(principle #47). Copy it to the product as *qf.yaml paths.framework_feedback_file*;
+(principle #47). Copy it to the product as *quality_framework_config.yaml paths.framework_feedback_file*;
 *check_framework_feedback_gate* checks it on every pull request.
 
 **What belongs here:** anything the framework claims that is not true, anything

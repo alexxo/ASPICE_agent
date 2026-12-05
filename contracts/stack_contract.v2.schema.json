@@ -15,7 +15,7 @@
       "items": { "$ref": "#/$defs/row" }
     },
     "code_files": {
-      "description": "Glob patterns, relative to qf.yaml paths.code_dir, of the code files (e.g. **/*.java). A file matching code_files and not the unit suite's test_files is code and names its unit with @unit.",
+      "description": "Glob patterns, relative to quality_framework_config.yaml paths.code_dir, of the code files (e.g. **/*.java). A file matching code_files and not the unit suite's test_files is code and names its unit with @unit.",
       "type": "array",
       "minItems": 1,
       "items": { "type": "string", "minLength": 1 }
@@ -38,7 +38,7 @@
       "pattern": "^[a-z][a-z0-9_]*$"
     },
     "given": {
-      "description": "The areas the framework gives: their tool is the host's or a qf.yaml slot's, so they carry no version of their own.",
+      "description": "The areas the framework gives: their tool is the host's or a quality_framework_config.yaml slot's, so they carry no version of their own.",
       "enum": ["version_control", "ci_cd", "task_management", "requirements_engineering", "diagram_tool"]
     },
     "version": {

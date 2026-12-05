@@ -46,7 +46,7 @@ def product(tmp_path, monkeypatch):
 def test_the_items_are_every_declared_path_with_the_pin_and_the_products_own(tmp_path):
     root = build_product(tmp_path / "product", qf={**QF, "config_items": ["docs/runbooks"]})
     items = config_items(read_product_config(root))
-    assert items[0] == "qf.yaml"
+    assert items[0] == "quality_framework_config.yaml"
     assert {".framework", "src", "docs/requirements", "docs/runbooks"} <= set(items)
     assert "releases" not in items
 
@@ -55,7 +55,7 @@ def test_the_first_release_is_1_0_0_and_lists_every_item_it_contains(product):
     config = read_product_config(product)
     assert next_version(product) == "1.0.0"
     changed = changed_items(config)
-    assert {"qf.yaml", ".framework", "docs/requirements"} <= set(changed)
+    assert {"quality_framework_config.yaml", ".framework", "docs/requirements"} <= set(changed)
     assert "src" not in changed  # no code yet
 
 

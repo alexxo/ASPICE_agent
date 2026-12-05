@@ -35,6 +35,33 @@ checking whether it is still current.
 
 ## [Unreleased]
 
+## [5.13.0] - 2026-12-05
+
+A review costs what its judgement needs: approvals carry over a merge of main, the reviewer writes only its judgement, the describe sessions run on a small model with a worksheet; and every task's model is named in one file.
+
+### Migration
+
+| Edit | Where | Required |
+|---|---|---|
+| Rename `qf.yaml` to `quality_framework_config.yaml` (`git mv qf.yaml quality_framework_config.yaml`), in the pin's pull request; the content stays | the product | required (the old name alone stops every tool, naming this rename) |
+| Add `llm_models_config.yaml` at the root, every task with its model (`llm_models_config.v1`; the example is in QUICKSTART step 8), in its own pull request: it is a settings change a person reviews | the product | required before the next step |
+| Once that file is on the default branch: in every `QF_COMMAND_TO_START_*` line, replace the model (`--model …`, or none) with `--model {model}` | the product's `.env` and `~/.aspice_agent_secrets/.env` | required (a file without the slot, or a slot without the file, stops the session with what to change) |
+| Add `/llm_models_config.yaml <owners>` to `.github/CODEOWNERS` | the product | optional |
+| Restart the watcher | the person | required |
+
+### Added
+
+- **Every task's model in one file** (`llm_models_config.yaml`, `contracts/llm_models_config_contract.v1.schema.json`, `tools/start_session_tool.py`, D156 A). The orchestrator, clarify, tester, coder, reviewer, the three describe sessions and the approver_bot each take their model from it: the launchers fill each command's `{model}`. A change to it is a change of the product's settings, so a person reviews it (`classify_pull_request_tool`); the watcher and the approver_bot read it from the default branch, so a branch never chooses the reviewer's model. Origin: internal (Alex).
+- **The record filled by the tool** (`post_review_tool --described`, D153 B). The watcher numbers the expected cases (`.qf/reviews/<n>-<sha7>.cases.yaml`), each with the test the last approval found while its test file is unchanged; the reviewer writes only person, findings, gaps, summary and, under `cases`, the test of the others; the tool adds the described tests, the stories and the expected cases. A case without a test posts nothing. Origin: internal (reviewer cost forensics, Create_00 #39).
+- **The watcher checks the reviewer's preconditions once** (`tools/watch_reviews_tool.py`, D154). The token's account is one of `review.agents` and `read_config` is ok before the session starts; the session is told to skip its Preconditions and the method's Wait for green. Origin: internal.
+
+### Changed
+
+- **`qf.yaml` is now `quality_framework_config.yaml`** (`tools/read_product_config_tool.py`, D157 A). The contract stays `qf.v1`. Origin: internal (Alex).
+- **An approval carries over a merge of main** (`tools/watch_reviews_tool.py`, D151 A). It carries over when every file changed since the approved head is the framework's feedback log (also when the pull request changes it), the pin the pull request does not change, or a file now as it is on the default branch — also across a release that changes the reviewer's method. On Create_00 #39 this skips 3 of 4 re-approval rounds, $12 of $26. Origin: internal.
+- **A blocked carry-over says why** (D152 A). When an approval exists but cannot carry over, the watcher's line and the first line of the review's log name the files that stopped it.
+- **The describe sessions are made for a small model** (`agent/describe_tests_prompt.md`, `agent/describe_design_prompt.md`, `agent/expect_cases_prompt.md`, `tools/watch_reviews_tool.py`, D155 A). Each prompt carries a worksheet (the method, good and bad examples); the watcher gives each session a small portion (5 test files, 2 designs, 10 requirements) with a checklist of every test, design and criterion, and asks once more, told why, when an answer is refused or leaves one out. The expected cases no longer take a number of an example as a limit, and a story marks a gap only where a reader would get stuck. Measured with a small model on Create_00: every test, criterion and design covered, for some $0.04 per helper and head. Origin: internal.
+
 ## [5.12.1] - 2026-12-05
 
 The approver_bot runs its runbook's commands from its first session, and is served a pull request only once it is ready for a person.

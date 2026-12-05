@@ -9,7 +9,7 @@ result (--stage-file, resolve_stage_tool's JSON), failure "Wait: <what is
 missing>" or success "Ready to merge". A head the reviewer agent sent back
 says so: "Wait: changes requested by the reviewer agent: fix the findings and
 push", never "the reviewer agent's approval", which is for a head not
-reviewed yet. A person's review names qf.yaml
+reviewed yet. A person's review names quality_framework_config.yaml
 review.people, why they are asked and what to do, e.g. "Wait: a review by
 alexxo (it changes the quality gates' own files): approve on GitHub". A
 status belongs to one commit, so a new push starts with no sign, and no sign
@@ -92,7 +92,7 @@ def sign(state: dict | None, people=()) -> tuple[str, str]:
 
 
 def _people(root: Path) -> tuple[str, ...]:
-    """qf.yaml review.people; none when the configuration cannot be read."""
+    """quality_framework_config.yaml review.people; none when the configuration cannot be read."""
     from tools.read_product_config_tool import ConfigError, read_product_config
 
     try:

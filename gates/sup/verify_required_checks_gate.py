@@ -1,6 +1,6 @@
 """verify_required_checks_gate — SUP.1 BP1, BP6: the gates run on every change.
 
-The product's CI file (qf.yaml paths.ci_file) has a job that runs the gates
+The product's CI file (quality_framework_config.yaml paths.ci_file) has a job that runs the gates
 (resolve_stage_tool.py --check), so every pull request and
 every push to the main branch gets its gates check (MISSING_GATES_JOB). That
 job keeps every step of the framework's template that runs a framework command

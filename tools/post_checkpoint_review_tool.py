@@ -4,7 +4,7 @@ CI posts it as a comment on the pull request once the reviewer agent has
 approved the head with its review record (review.v1), when
 classify_pull_request_tool calls a person (rule 14 of the quality assurance
 stage), after the verification report of the tree is written. Never written by
-the author, and readable without code: it mentions qf.yaml review.people, so
+the author, and readable without code: it mentions quality_framework_config.yaml review.people, so
 the host notifies them, says what the pull request does (the record's
 summary), why they are asked in one plain sentence, and how to answer, then
 lists the questions, each a choice.v1 printed by agent/ask_person_tool.py —

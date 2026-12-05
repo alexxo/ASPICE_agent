@@ -1,7 +1,7 @@
 """check_urgent_fix_gate — SUP.9 BP3: an urgent fix is authorized before it merges.
 
 The fix of a critical problem — a test naming it with @problem[<n>] — needs a
-comment /authorize-urgent-fix on the problem's issue from a person in qf.yaml
+comment /authorize-urgent-fix on the problem's issue from a person in quality_framework_config.yaml
 urgent_approvers, given before the fix reached the main branch: on its pull
 request, before now; after the merge, before the first main-branch commit that
 holds the test (decision 7 of the problem resolution stage). Otherwise:

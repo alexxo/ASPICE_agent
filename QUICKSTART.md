@@ -50,8 +50,8 @@ framework will be its git submodule at `<product>/.framework`.
 
 ### Step 1 — Where are we?
 
-- `<product>/qf.yaml` exists: the product is already set up. Go to step 9.
-- `<product>/.framework` exists without `qf.yaml`: the framework was fetched,
+- `<product>/quality_framework_config.yaml` exists: the product is already set up. Go to step 9.
+- `<product>/.framework` exists without `quality_framework_config.yaml`: the framework was fetched,
   the setup was not run. Go to step 5.
 - The folder holds other files: ask the person whether this is the product
   folder before going on. The setup never overwrites a file.
@@ -106,7 +106,7 @@ keep the answers for step 5. This file calls them *reviewer*, *developer* and
 - **reviewer**: the person who decides what is wanted and whether it was
   achieved, never the build in between. Approves the results of each feature
   (checkpoint 4), answers the questions of what is wanted the build raises,
-  approves every architecture change and every change to `qf.yaml` or
+  approves every architecture change and every change to `quality_framework_config.yaml` or
   `.gitmodules`, and gives the checkpoints, urgent fixes and change
   requests. The setup names them as `--person`, so CI's review comments
   mention them and GitHub notifies them, and as `--architect`: they decide
@@ -278,7 +278,7 @@ Then, if step 2 found no Python with the runtime, have the person install it:
 
 Follow `.framework/agent/start_product.md`. It asks for the values of step 3,
 runs the construction site setup, and commits the result with the person's
-approval. The setup writes `qf.yaml`, the CI workflows, `CODEOWNERS`, the
+approval. The setup writes `quality_framework_config.yaml`, the CI workflows, `CODEOWNERS`, the
 framework feedback log and the `.gitignore` lines, and stages the framework's
 pin.
 
@@ -369,7 +369,33 @@ side that does the work never configures the side that checks it:
   reviewer token, out of the agent's reach.
 
 Each line names the command that starts a session: the agent's command line,
-with `{prompt}` where the prompt goes. No LLM is the default: each side's
+with `{model}` where the model goes and `{prompt}` where the prompt goes.
+
+**The models live in one place**, `llm_models_config.yaml` at the product's
+root (`llm_models_config.v1`), committed: every task with its model, whatever
+the LLM.
+
+```yaml
+models:
+  orchestrator: claude-opus-5-5
+  clarify: claude-sonnet-5-5
+  tester: claude-sonnet-5-5
+  coder: claude-sonnet-5-5
+  reviewer: claude-opus-5-5
+  describe_tests: claude-haiku-5-5
+  describe_design: claude-haiku-5-5
+  expect_cases: claude-haiku-5-5
+  approver_bot: claude-sonnet-5-5
+```
+
+The launchers fill each command's `{model}` from it. A change to it is a change
+of the product's settings, which a person reviews; the person's side (the
+watcher and the approver_bot) reads it from the default branch, so a branch
+never chooses the reviewer's model. A command without `{model}` while the file
+exists, or with `{model}` while it does not, stops with what to change. The
+three describe sessions do narrow, checked work and run well on a small model
+(their answers are checked by the watcher and asked again when incomplete);
+the reviewer needs the strongest. No LLM is the default: each side's
 fallback is required, and a session may name its own LLM. The key of each LLM
 goes in the same file, under the name its command-line tool reads; a tool that
 is logged in needs no key. The agent may write the command lines of the
@@ -409,15 +435,15 @@ fails safe — the session stops, it is never given more:
 
 ```sh
 # <product>/.env
-QF_COMMAND_TO_START_AUTHOR_SESSIONS=claude -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}'
-QF_COMMAND_TO_START_TESTER_SESSION=claude -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}' --allowedTools "Edit(./**)"
-QF_COMMAND_TO_START_CODER_SESSION=claude -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}' --allowedTools "Edit(./**),Bash(python *),Bash(python3 *),Bash(git status *),Bash(git diff *),Bash(git log *),Bash(<each command of the stack> *)"
+QF_COMMAND_TO_START_AUTHOR_SESSIONS=claude --model {model} -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}'
+QF_COMMAND_TO_START_TESTER_SESSION=claude --model {model} -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}' --allowedTools "Edit(./**)"
+QF_COMMAND_TO_START_CODER_SESSION=claude --model {model} -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}' --allowedTools "Edit(./**),Bash(python *),Bash(python3 *),Bash(git status *),Bash(git diff *),Bash(git log *),Bash(<each command of the stack> *)"
 ```
 
 ```sh
 # ~/.aspice_agent_secrets/.env   (chmod 600)
-QF_COMMAND_TO_START_REVIEW_SESSIONS=claude -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}'
-QF_COMMAND_TO_START_REVIEWER_SESSION=claude -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}' --allowedTools "Read(//**/.framework/**),Edit(./.qf/reviews/**),Bash(git log *),Bash(git diff *),Bash(git show *),Bash(gh api *),Bash(gh pr view *),Bash(gh pr diff *),Bash(python */.framework/agent/read_config_tool.py *),Bash(python3 */.framework/agent/read_config_tool.py *),Bash(python */.framework/agent/load_skills_tool.py *),Bash(python3 */.framework/agent/load_skills_tool.py *),Bash(python */.framework/tools/classify_pull_request_tool.py *),Bash(python3 */.framework/tools/classify_pull_request_tool.py *),Bash(python */.framework/tools/post_review_tool.py *),Bash(python3 */.framework/tools/post_review_tool.py *)"
+QF_COMMAND_TO_START_REVIEW_SESSIONS=claude --model {model} -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}'
+QF_COMMAND_TO_START_REVIEWER_SESSION=claude --model {model} -p {prompt} --output-format json --permission-mode dontAsk --setting-sources user --settings '{"disableAllHooks":true}' --allowedTools "Read(//**/.framework/**),Edit(./.qf/reviews/**),Bash(git log *),Bash(git diff *),Bash(git show *),Bash(gh api *),Bash(gh pr view *),Bash(gh pr diff *),Bash(python */.framework/agent/read_config_tool.py *),Bash(python3 */.framework/agent/read_config_tool.py *),Bash(python */.framework/agent/load_skills_tool.py *),Bash(python3 */.framework/agent/load_skills_tool.py *),Bash(python */.framework/tools/classify_pull_request_tool.py *),Bash(python3 */.framework/tools/classify_pull_request_tool.py *),Bash(python */.framework/tools/post_review_tool.py *),Bash(python3 */.framework/tools/post_review_tool.py *)"
 ```
 
 Replace `<each command of the stack>` with the first word of every command the
@@ -432,7 +458,7 @@ them), and the key it reads, for example:
 
 ```sh
 # <product>/.env
-QF_COMMAND_TO_START_TESTER_SESSION=<its command> <its flags for: write this folder only> {prompt}
+QF_COMMAND_TO_START_TESTER_SESSION=<its command> <its model flag> {model} <its flags for: write this folder only> {prompt}
 OPENAI_API_KEY=<the key>
 ```
 
@@ -450,10 +476,10 @@ First they add its line to the product's `.env` — with Claude:
 
 ```sh
 # <product>/.env
-QF_COMMAND_TO_START_ORCHESTRATOR_SESSION=claude {prompt}
+QF_COMMAND_TO_START_ORCHESTRATOR_SESSION=claude --model {model} {prompt}
 ```
 
-(with another LLM, its interactive command with `{prompt}`). Then they quit
+(with another LLM, its interactive command with `{model}` and `{prompt}`). Then they quit
 the agent and start the launcher, in the product folder (`python3` where
 that is the machine's name, step 2):
 
@@ -527,7 +553,7 @@ wishes. Tell the person how the work runs from now on:
   plain words, and its result — *achieved* or *not achieved*. During the
   build it is only a question of what is wanted — a gap in a design that no
   requirement answers, a weakened test, a disagreement between the agents —
-  and every change of `qf.yaml` or `.gitmodules`. They tick one box per
+  and every change of `quality_framework_config.yaml` or `.gitmodules`. They tick one box per
   question, then **Review changes → Approve** — or **Request changes** with
   the reason. Only an approval reads the ticks: after changing a tick, they
   approve again. With nothing to tick, the comment says so: they only approve.
@@ -597,7 +623,7 @@ The agent prepares one pull request; the person does the rest:
 
 1. *The agent:* copy `.framework/templates/approver_bot_config.yaml` to the
    product root and set `criticality` as the person says; add
-   `review.approver_bot: <its account>` to `qf.yaml`; draft
+   `review.approver_bot: <its account>` to `quality_framework_config.yaml`; draft
    `docs/approver_bot_intent-brief.md` — one ```` ```yaml approver_bot_intent_brief ````
    block (`approver_bot_intent_brief.v1`): the purpose, the priorities with an
    example each, the red lines and what the person always decides — from the
@@ -617,7 +643,7 @@ The agent prepares one pull request; the person does the rest:
    LLM, which its records then name — with Claude:
 
 ```sh
-QF_COMMAND_TO_START_APPROVER_BOT_SESSION=claude {prompt} --permission-mode dontAsk --allowedTools "Read(//**),Bash(gh pr diff *),Bash(gh pr view *),Bash(python */.framework/tools/run_approver_bot_session_tool.py *),Bash(python3 */.framework/tools/run_approver_bot_session_tool.py *),Bash(python */.framework/tools/recall_approver_bot_memory_tool.py *),Bash(python3 */.framework/tools/recall_approver_bot_memory_tool.py *)"
+QF_COMMAND_TO_START_APPROVER_BOT_SESSION=claude --model {model} {prompt} --permission-mode dontAsk --allowedTools "Read(//**),Bash(gh pr diff *),Bash(gh pr view *),Bash(python */.framework/tools/run_approver_bot_session_tool.py *),Bash(python3 */.framework/tools/run_approver_bot_session_tool.py *),Bash(python */.framework/tools/recall_approver_bot_memory_tool.py *),Bash(python3 */.framework/tools/recall_approver_bot_memory_tool.py *)"
 ```
 
 5. *The person:* once a working day, in a terminal of its own, in the product

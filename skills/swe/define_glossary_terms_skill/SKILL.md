@@ -20,7 +20,7 @@ glossary does not define.
 
 ## Inputs
 
-- **qf.yaml** — *paths.glossary_file* and *paths.requirements_dir*.
+- **quality_framework_config.yaml** — *paths.glossary_file* and *paths.requirements_dir*.
 - The **existing glossary** and the **requirements** being written.
 - On a retry: the **findings** of the previous attempt (*findings.v1*).
 

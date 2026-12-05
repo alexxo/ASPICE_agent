@@ -59,7 +59,7 @@ the command up to nine minutes to finish: it waits for the approver_bot's
 answer, and prints the card without it when none comes.
 Mark a choice `routine: true` only when the person's records already settle
 it — their wishes, answers, decisions and intent brief — and never on a red
-line: the architecture, the settings (`qf.yaml`, `.gitmodules`,
+line: the architecture, the settings (`quality_framework_config.yaml`, `.gitmodules`,
 `approver_bot_config.yaml`), a weakened test, the results, the release, or a
 critical requirement. When unsure, leave it out: the person decides. (On a
 product of criticality standard, from stage 4 on, an approver_bot in
@@ -301,7 +301,7 @@ missing, tell the person at once: the change reached the main branch without
 the delivery desk, and the next release waits until it is accepted. Record it
 as an issue labelled *non-conformance* whose block names the pull request
 (*found_in*) or the commit (*commit*), with the cause, and ask a person in
-*qf.yaml urgent_approvers*, not its author, with a choice commented on it
+*quality_framework_config.yaml urgent_approvers*, not its author, with a choice commented on it
 (accept: comment `/accept-delivery`; not accepted: comment why). A revert does not clear it on its own.
 
 **A fresh session after each merge.** Once a pull request of yours is merged
@@ -436,8 +436,8 @@ for them (step 6, *Every pull request*), tell them which pull request waits and
 why (`reason`), and stop; once they approve, CI runs again and
 step 3 finds the stage done.
 
-Checkpoints 1, 2, 3 and 5 are decided on the code host by qf.yaml
-`review.architect` — at checkpoint 5 on behalf of qf.yaml `customer` — never in
+Checkpoints 1, 2, 3 and 5 are decided on the code host by quality_framework_config.yaml
+`review.architect` — at checkpoint 5 on behalf of quality_framework_config.yaml `customer` — never in
 this session. The work of checkpoint `<n>` travels in a pull request from
 branch `checkpoint/<n>`; you never ask for the decision in the terminal and
 never write it down.

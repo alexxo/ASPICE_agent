@@ -16,10 +16,16 @@ a .env of its own, and a session may name its own:
   QF_COMMAND_TO_START_EXPECT_CASES_SESSION, else
   QF_COMMAND_TO_START_REVIEW_SESSIONS.
 
-A command is the agent's command line with {prompt} where the prompt goes
-(e.g. codex exec --model gpt-5 {prompt}); the LLM's key sits in the same .env
-under the name its CLI reads, and reaches the session's environment only. The
-reviewer agent's token is never in a .env and never reaches an author session.
+A command is the agent's command line with {prompt} where the prompt goes and
+{model} where the model goes (e.g. codex exec --model {model} {prompt}); the
+LLM's key sits in the same .env under the name its CLI reads, and reaches the
+session's environment only. The model of every task is named in one place, the
+product's llm_models_config.yaml (llm_models_config.v1), which only a person's
+review changes; the person's side reads it from the default branch, so a
+branch cannot choose the reviewer's model. A command without {model} while the
+file exists, or with {model} while it does not, stops the session with what to
+change: never a model guessed. The reviewer agent's token is never in a .env
+and never reaches an author session.
 
 A session sees only what its role may read, by construction, not by
 instruction. Clarify runs in a temporary folder holding the requirements, the
@@ -101,20 +107,25 @@ from tools.write_cost_ledger_tool import COSTS_DIR, write_row  # noqa: E402
 
 __all__ = [
     "AUTHOR_ENV",
+    "LLM_MODELS_FILE",
     "PERSON_ENV",
     "SESSIONS",
     "SessionError",
     "bring_back",
     "command_for",
+    "default_ref",
+    "filled",
     "labelled",
     "person_env_file",
     "read_env",
+    "read_llm_models",
     "record_cost",
     "session_env",
     "tester_copy",
 ]
 
 AUTHOR_ENV = Path(".env")  # in the product
+LLM_MODELS_FILE = "llm_models_config.yaml"  # in the product: every task's model
 PERSON_ENV = Path(".aspice_agent_secrets") / ".env"  # in the home of whoever runs the watcher
 AUTHOR_FALLBACK = "QF_COMMAND_TO_START_AUTHOR_SESSIONS"
 REVIEW_FALLBACK = "QF_COMMAND_TO_START_REVIEW_SESSIONS"
@@ -177,19 +188,97 @@ def read_env(path: Path) -> dict[str, str]:
     return values
 
 
-def command_for(session: str, values: dict[str, str], where: str):
-    """The session's command — its own setting, else its side's — as prompt -> argv."""
+def read_llm_models(root: Path, ref: str | None = None) -> dict[str, str] | None:
+    """Every task's model from the product's llm_models_config.yaml — as committed on
+    ref (e.g. origin/main) when one is given, else in the folder; None when there is
+    no such file. A file that breaks llm_models_config.v1 stops the session."""
+    import yaml
+
+    from tools.validate_contract_tool import validate
+
+    where = f"{LLM_MODELS_FILE} on {ref}" if ref else LLM_MODELS_FILE
+    if ref:
+        shown = subprocess.run(
+            ["git", "-C", str(root), "show", f"{ref}:{LLM_MODELS_FILE}"],
+            capture_output=True,
+            text=True,
+        )
+        if shown.returncode != 0:
+            return None
+        text = shown.stdout
+    else:
+        file = Path(root) / LLM_MODELS_FILE
+        if not file.is_file():
+            return None
+        text = file.read_text(encoding="utf-8")
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as err:
+        raise SessionError(f"{where} is not valid YAML ({err.__class__.__name__}).") from err
+    problems = validate(data, "llm_models_config")
+    if problems:
+        first = problems[0]
+        raise SessionError(
+            f"{where} breaks llm_models_config.v1 at '{first.path or 'the file'}': "
+            f"{first.message}."
+        )
+    return dict(data["models"])
+
+
+def default_ref(root: Path, branch: str | None = None) -> str:
+    """The default branch as last fetched from origin, fetched now: what a person merged."""
+    if branch is None:
+        found = subprocess.run(
+            ["git", "-C", str(root), "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+            capture_output=True,
+            text=True,
+        )
+        branch = found.stdout.strip().removeprefix("origin/") if found.returncode == 0 else ""
+        branch = branch or "main"
+    subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", branch], capture_output=True)
+    return f"origin/{branch}"
+
+
+def filled(
+    parts: list[str], task: str, models: dict[str, str] | None, where: str, setting: str
+) -> list[str]:
+    """The command's words with {model} filled from llm_models_config.yaml; a slot
+    without a file, or a file without the slot, stops: never a model guessed."""
+    slot = any("{model}" in part for part in parts)
+    if models is None and slot:
+        raise SessionError(
+            f"The command in {setting} ({where}) has {{model}}, but the product has no "
+            f"{LLM_MODELS_FILE} to fill it from: add the file, every task with its model "
+            "(llm_models_config.v1)."
+        )
+    if models is not None and not slot:
+        raise SessionError(
+            f"The command in {setting} ({where}) names no {{model}}: put {{model}} where the "
+            f"model goes (e.g. --model {{model}}); {LLM_MODELS_FILE} names {models[task]} for "
+            f"{task}, the one place models are chosen."
+        )
+    if models is None:
+        return list(parts)
+    return [part.replace("{model}", models[task]) for part in parts]
+
+
+def command_for(
+    session: str, values: dict[str, str], where: str, models: dict[str, str] | None = None
+):
+    """The session's command — its own setting, else its side's — as prompt -> argv,
+    its {model} filled from the product's models."""
     own, fallback = SESSIONS[session]
     template = values.get(own) or values.get(fallback)
     if not template:
         raise SessionError(
             f"No command starts the {session} session: set {fallback} (or {own}) in {where}, "
-            "the agent's command line with {prompt} where the prompt goes, e.g. "
-            "'codex exec {prompt}'."
+            "the agent's command line with {model} where the model goes and {prompt} where "
+            "the prompt goes, e.g. 'codex exec --model {model} {prompt}'."
         )
     parts = shlex.split(template)
     if not any("{prompt}" in part for part in parts):
         raise SessionError(f"The command for the {session} session in {where} has no {{prompt}}.")
+    parts = filled(parts, session, models, where, own if values.get(own) else fallback)
 
     def command(prompt: str) -> list[str]:
         return [part.replace("{prompt}", prompt) for part in parts]
@@ -612,7 +701,8 @@ def start(
         if not findings.is_file():
             raise SessionError(f"No findings file at {findings}.")
     values = read_env(config.root / AUTHOR_ENV)
-    command = command_for(session, values, f"the product's {AUTHOR_ENV}")
+    models = read_llm_models(config.root)
+    command = command_for(session, values, f"the product's {AUTHOR_ENV}", models)
     env = labelled(session_env(values), session, root=config.root)
     began = time.monotonic()
     if session == "clarify":

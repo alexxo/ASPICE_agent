@@ -31,7 +31,7 @@ def test_no_findings_print_a_pass_and_exit_0(product, capsys):
 
 
 def test_findings_print_a_fail_and_exit_1(product, capsys):
-    finding = Finding("SOME_RULE", "qf.yaml", None, "Something is wrong.")
+    finding = Finding("SOME_RULE", "quality_framework_config.yaml", None, "Something is wrong.")
     code, doc = _command(capsys, lambda config: [finding], ["--root", str(product)])
     assert code == 1
     assert validate(doc, "findings") == []

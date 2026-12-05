@@ -169,7 +169,7 @@ def test_a_merge_without_its_review_is_caught_on_main(product, tmp_path, monkeyp
     assert _rules(product, tmp_path, monkeypatch, merged) == ["MISSING_AGENT_REVIEW"]
 
 
-@pytest.mark.parametrize("settings", [".gitmodules", "qf.yaml"])
+@pytest.mark.parametrize("settings", [".gitmodules", "quality_framework_config.yaml"])
 def test_a_change_of_the_products_settings_needs_a_person(product, tmp_path, monkeypatch, settings):
     head = git_head(product)
     pull = pull_request(2, head, files=[settings], reviews=[review(AGENT, head)])
@@ -404,7 +404,12 @@ def test_a_person_is_asked_with_a_short_reason_and_the_records_summary(
 ):
     head = git_head(product)
     silent = {"person": "none", "findings": []}
-    pull = pull_request(2, head, files=["qf.yaml"], reviews=[review(AGENT, head, record=silent)])
+    pull = pull_request(
+        2,
+        head,
+        files=["quality_framework_config.yaml"],
+        reviews=[review(AGENT, head, record=silent)],
+    )
     monkeypatch.setenv("QF_HOST_FILE", str(write_host(tmp_path / "host.json", pulls=[pull])))
     found = {f.rule: f.message for f in check(read_product_config(product))}
     assert "(why: it changes the product's settings)" in found["MISSING_PERSON_APPROVAL"]
@@ -453,7 +458,7 @@ def test_a_changed_design_is_told_as_stories_and_only_a_gap_calls_a_person(
         "story": "A wrong password",
         "step": gap["text"],
         "now": "nothing closes it",
-        "source": ["qf.yaml:1"],
+        "source": ["quality_framework_config.yaml:1"],
         "means": "a session lasts until the server restarts",
     }
     asked = {**told, "stories": [open_question], "gaps": [now]}
@@ -464,7 +469,7 @@ def test_a_changed_design_is_told_as_stories_and_only_a_gap_calls_a_person(
         "MISSING_PERSON_APPROVAL",
         "REVIEW_ITEMS_UNANSWERED",
     ]
-    for wrong in ("qf.yaml:100000", "nowhere.py:1", "../outside.py:1"):
+    for wrong in ("quality_framework_config.yaml:100000", "nowhere.py:1", "../outside.py:1"):
         bad = {**asked, "gaps": [{**now, "source": [wrong]}]}
         assert "INCOMPLETE_CHECKLIST" in rules(bad), wrong
     step = {"text": "An email is sent.", "source": ["unit:send-email"]}

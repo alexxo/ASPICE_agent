@@ -77,6 +77,79 @@ def test_no_llm_is_the_default():
         command_for("reviewer", {"QF_COMMAND_TO_START_REVIEW_SESSIONS": "gemini"}, "~/.env")
 
 
+MODELS = {
+    "models": {
+        task: f"model-of-{task}"
+        for task in (
+            "orchestrator",
+            "clarify",
+            "tester",
+            "coder",
+            "reviewer",
+            "describe_tests",
+            "describe_design",
+            "expect_cases",
+            "approver_bot",
+        )
+    }
+}
+
+
+def test_each_task_takes_its_model_from_the_one_file(tmp_path):
+    """D6 A: llm_models_config.yaml names every task's model; {model} is filled."""
+    import yaml
+
+    from tools.start_session_tool import read_llm_models
+
+    (tmp_path / "llm_models_config.yaml").write_text(yaml.safe_dump(MODELS))
+    models = read_llm_models(tmp_path)
+    values = {"QF_COMMAND_TO_START_AUTHOR_SESSIONS": "claude --model {model} -p {prompt}"}
+    tester = command_for("tester", values, ".env", models)("go")
+    assert tester == ["claude", "--model", "model-of-tester", "-p", "go"]
+    assert command_for("coder", values, ".env", models)("go")[2] == "model-of-coder"
+
+
+def test_a_model_slot_and_the_file_go_together():
+    """No model guessed: a slot without the file, or the file without a slot, stops."""
+    models = MODELS["models"]
+    with pytest.raises(SessionError, match="no llm_models_config.yaml"):
+        command_for("coder", {"QF_COMMAND_TO_START_CODER_SESSION": "c -m {model} {prompt}"}, "e")
+    with pytest.raises(SessionError, match="names no {model}") as err:
+        command_for("coder", {"QF_COMMAND_TO_START_CODER_SESSION": "c {prompt}"}, "e", models)
+    assert "model-of-coder" in str(err.value)
+
+
+def test_the_models_file_is_read_as_merged_on_a_branch(tmp_path):
+    """The person's side reads the file from the default branch: a change on a branch
+    does not reach it before the merge."""
+    import subprocess
+
+    import yaml
+
+    from product_builder import commit_all
+
+    from tools.start_session_tool import read_llm_models
+
+    subprocess.run(["git", "init", "-q", "-b", "main", str(tmp_path)], check=True)
+    (tmp_path / "llm_models_config.yaml").write_text(yaml.safe_dump(MODELS))
+    commit_all(tmp_path, "the models")
+    subprocess.run(["git", "-C", str(tmp_path), "checkout", "-q", "-b", "weaker"], check=True)
+    weaker = {"models": {**MODELS["models"], "reviewer": "a-small-model"}}
+    (tmp_path / "llm_models_config.yaml").write_text(yaml.safe_dump(weaker))
+    commit_all(tmp_path, "a weaker reviewer")
+    assert read_llm_models(tmp_path)["reviewer"] == "a-small-model"
+    assert read_llm_models(tmp_path, "main")["reviewer"] == "model-of-reviewer"
+    assert read_llm_models(tmp_path, "no-such-branch") is None
+
+
+def test_a_models_file_that_breaks_its_contract_stops(tmp_path):
+    from tools.start_session_tool import read_llm_models
+
+    (tmp_path / "llm_models_config.yaml").write_text("models:\n  coder: gpt-5\n")
+    with pytest.raises(SessionError, match="breaks llm_models_config.v1"):
+        read_llm_models(tmp_path)
+
+
 def test_the_keys_reach_the_session_and_the_tokens_never_do(monkeypatch):
     monkeypatch.setenv("QF_HOST_TOKEN", "reviewer-token")
     monkeypatch.setenv("GH_TOKEN", "gh-token")

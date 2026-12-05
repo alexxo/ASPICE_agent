@@ -15,7 +15,7 @@ description: "Rules for the approver_bot (SUP.1 BP1): an agent that decides in t
 The decisions a person takes on the code host — the person's reviews and the
 checkpoint decisions — when the person lets an agent take some of them: the
 approver_bot. It is independent of the work: its own host account
-(*qf.yaml review.approver_bot*), its own chat started by the person, any LLM
+(*quality_framework_config.yaml review.approver_bot*), its own chat started by the person, any LLM
 the person chooses for it (*QF_COMMAND_TO_START_APPROVER_BOT_SESSION*), and it
 reads the person's records, never the author's reasoning.
 

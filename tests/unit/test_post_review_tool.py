@@ -220,3 +220,62 @@ def test_a_long_record_continues_in_parts_that_join_again():
     assert review_record(body, notes[1:], AGENT)[0] is None  # a part missing
     assert review_record(body, notes, "someone-else")[0] is None  # only its own account
     assert split(set(), "", CHECKLIST, {"person": "none", "findings": []}, READ)[1] == []
+
+
+def _described(tmp_path, cases):
+    prefix = tmp_path / "7-abc1234"
+    tests = [
+        {
+            "file": "st/test_a.py",
+            "test": "test_a",
+            "prepares": "p",
+            "does": "d",
+            "checks": "c",
+            "not": "nothing obvious",
+        }
+    ]
+    (tmp_path / "7-abc1234.tests.yaml").write_text(yaml.safe_dump(tests))
+    (tmp_path / "7-abc1234.cases.yaml").write_text(yaml.safe_dump(cases))
+    return str(prefix)
+
+
+CASES = [
+    {"id": "E1", "requirement": "REQ-0001", "criterion": 1, "case": "one", "test": "st/a::t1"},
+    {"id": "E2", "requirement": "REQ-0001", "criterion": 2, "case": "two", "test": None},
+]
+
+
+def test_the_record_is_completed_from_the_watchers_files(tmp_path):
+    """P2 B: the reviewer writes only the open cases; the tool adds the lists."""
+    from tools.post_review_tool import fill
+
+    prefix = _described(tmp_path, CASES)
+    record = {"person": "none", "findings": [], "cases": {"E2": "missing"}}
+    filled, why = fill(record, prefix)
+    assert why == ""
+    assert "cases" not in filled and filled["tests"][0]["file"] == "st/test_a.py"
+    assert filled["expected"] == [
+        {"requirement": "REQ-0001", "criterion": 1, "case": "one", "test": "st/a::t1"},
+        {"requirement": "REQ-0001", "criterion": 2, "case": "two", "test": "missing"},
+    ]
+
+
+def test_a_kept_test_can_be_corrected_by_the_reviewer(tmp_path):
+    from tools.post_review_tool import fill
+
+    prefix = _described(tmp_path, CASES)
+    record = {"person": "none", "findings": [], "cases": {"E1": "st/b::t9", "E2": "st/a::t2"}}
+    filled, _ = fill(record, prefix)
+    assert [e["test"] for e in filled["expected"]] == ["st/b::t9", "st/a::t2"]
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [({}, "no test given for E2"), ({"E2": "missing", "E9": "x"}, "ids")],
+)
+def test_a_case_without_a_test_or_an_unknown_id_posts_nothing(tmp_path, given, said):
+    from tools.post_review_tool import fill
+
+    prefix = _described(tmp_path, CASES)
+    _, why = fill({"person": "none", "findings": [], "cases": given}, prefix)
+    assert said in why

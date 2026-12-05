@@ -27,7 +27,7 @@ from tools.start_session_tool import SessionError
 def _product(tmp_path: Path, command: str | None = "claude {prompt}") -> Path:
     root = tmp_path / "Create_00_Input_excel"
     root.mkdir()
-    (root / "qf.yaml").write_text(yaml.safe_dump(QF), encoding="utf-8")
+    (root / "quality_framework_config.yaml").write_text(yaml.safe_dump(QF), encoding="utf-8")
     if command is not None:
         (root / ".env").write_text(f"{SETTING}={command}\n", encoding="utf-8")
     commit_all(root, "start")

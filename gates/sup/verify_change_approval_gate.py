@@ -3,7 +3,7 @@
 A commit builds change request #<n> when its message names #<n> and #<n> is an
 issue labelled change-request (decision 1 of the change request stage). Every
 change request a commit of the history names has a /approve-change comment from
-a person in qf.yaml change_approvers, given before the first commit that names
+a person in quality_framework_config.yaml change_approvers, given before the first commit that names
 it (UNAPPROVED_CHANGE; decision 2). That the change then follows checkpoints 1
 and 2 is their gates' to check.
 

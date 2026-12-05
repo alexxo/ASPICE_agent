@@ -1,7 +1,7 @@
 """check_env_config_gate — principle #23: environment variables declared, read and validated.
 
 The code files are searched with the stack's env_read_patterns (decision 19);
-every variable they read is declared in qf.yaml paths.env_variables_file, and
+every variable they read is declared in quality_framework_config.yaml paths.env_variables_file, and
 every declared variable is read somewhere (decision 22). Every required
 variable is named with @env[<NAME>] by at least one unit test that passes in the
 unit suite's results (decision 21): the test shows the software stops at

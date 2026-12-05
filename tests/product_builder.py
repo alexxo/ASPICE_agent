@@ -139,7 +139,8 @@ WISH_LINKS = {
 
 def _areas(**chosen) -> list[dict]:
     """A row for every area every stack holds: the given ones chosen, the rest not
-    needed; the framework's areas name what the fixture's qf.yaml and host use."""
+    needed; the framework's areas name what the fixture's
+    quality_framework_config.yaml and host use."""
     from tools.write_stack_table_tool import AREAS
 
     given = {
@@ -525,7 +526,9 @@ def build_product(
     (docs / "diagrams").mkdir(parents=True, exist_ok=True)
     (docs / "approvals").mkdir(parents=True, exist_ok=True)
 
-    (root / "qf.yaml").write_text(yaml.safe_dump(qf if qf is not None else QF, sort_keys=False))
+    (root / "quality_framework_config.yaml").write_text(
+        yaml.safe_dump(qf if qf is not None else QF, sort_keys=False)
+    )
     reqs = requirements if requirements is not None else copy.deepcopy(REQUIREMENTS)
     for name, records in reqs.items():
         (docs / "requirements" / f"{name}.md").write_text(_blocks("requirement", records))
@@ -607,7 +610,7 @@ def render_reviews(root: Path) -> None:
         render_diagram_review(root)
         check_criteria(root)
         render_review(root)
-    except ConfigError:  # a product built with a broken qf.yaml has no page
+    except ConfigError:  # a product built with a broken quality_framework_config.yaml has no page
         return
 
 

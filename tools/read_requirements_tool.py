@@ -1,7 +1,8 @@
 """Read every requirement block of the product.
 
 Requirements are the ```yaml requirement blocks of the Markdown files under
-qf.yaml paths.requirements_dir. Each block comes back with its repository path,
+quality_framework_config.yaml paths.requirements_dir. Each block comes back with its repository
+path,
 so gates can point findings at it. Blocks that cannot be read are included with
 their error: the caller decides how to report them.
 

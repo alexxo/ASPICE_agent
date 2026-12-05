@@ -21,7 +21,7 @@ not do what was agreed, that is a problem (*resolve_problems_skill*).
 
 - **The change requests** on the code host, labelled *change-request*; the
   issue's number is the change's ID.
-- **qf.yaml** — *change_approvers*, who may approve a change.
+- **quality_framework_config.yaml** — *change_approvers*, who may approve a change.
 - **The commits** — a commit that names *#n* builds change request *n*.
 - **The wishes, the diagrams and the requirements** — what a change may
   touch.

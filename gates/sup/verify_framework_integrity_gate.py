@@ -1,6 +1,6 @@
 """verify_framework_integrity_gate — SUP.1 BP1, BP2: the framework pinned, untouched and released.
 
-The framework lives in the product as a git submodule at qf.yaml
+The framework lives in the product as a git submodule at quality_framework_config.yaml
 paths.framework_dir, so the version a product runs changes only through its own
 pull request (decision 5 of the quality assurance stage). The submodule is
 declared in .gitmodules and pinned in the commit (FRAMEWORK_NOT_PINNED); its

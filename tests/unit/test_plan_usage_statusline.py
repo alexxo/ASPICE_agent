@@ -33,7 +33,7 @@ def _data(where, cost=0.42):
 def test_the_orchestrator_keeps_one_row_its_cost_the_running_total(statusline, tmp_path):
     product = tmp_path / "product"
     (product / "src").mkdir(parents=True)
-    (product / "qf.yaml").write_text("contract: qf.v1\n")
+    (product / "quality_framework_config.yaml").write_text("contract: qf.v1\n")
     statusline.record(_data(product / "src"))  # anywhere inside the product
     statusline.record(_data(product / "src", cost=1.25))
     (row,) = ledger_rows(tmp_path / "costs")
@@ -56,7 +56,7 @@ def test_outside_a_product_nothing_is_recorded(statusline, tmp_path):
 def _product(tmp_path):
     product = tmp_path / "product"
     product.mkdir()
-    (product / "qf.yaml").write_text("contract: qf.v1\n")
+    (product / "quality_framework_config.yaml").write_text("contract: qf.v1\n")
     return product
 
 

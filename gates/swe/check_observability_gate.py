@@ -1,7 +1,7 @@
 """check_observability_gate — principles #37–#39: every observability requirement watched.
 
 Every requirement of kind observability is named, as @sdoc[<REQ-UID>], by at
-least one alert, dashboard or health-check definition under qf.yaml
+least one alert, dashboard or health-check definition under quality_framework_config.yaml
 paths.observability_dir (UNOBSERVED_REQUIREMENT); no definition names a
 requirement that does not exist (decision 9 of the software verification
 stage). That the release deployed them joins this gate with the release step.

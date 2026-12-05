@@ -1,6 +1,6 @@
 """check_verification_plan_gate — SWE.4 BP1/BP2: the verification plan exists and is complete.
 
-The file qf.yaml paths.verification_plan_file holds exactly one ```yaml
+The file quality_framework_config.yaml paths.verification_plan_file holds exactly one ```yaml
 verification_plan block that follows verification_plan.v1: the unit section's
 techniques, pass/fail, entry and exit criteria, infrastructure, selection,
 regression and minimum coverage. Once the product has component or

@@ -1,6 +1,6 @@
 """verify_tests_to_flows_link_gate — SWE.5 BP1, BP4, BP6: the components joined along every flow.
 
-Every approved sequence diagram under qf.yaml paths.diagrams_dir has a passing
+Every approved sequence diagram under quality_framework_config.yaml paths.diagrams_dir has a passing
 integration test naming it as @flow[<id>]; no @flow names one that does not
 exist (decisions 4 and 6 of the integration stage). Every interface between
 two components of role component is crossed, in either direction, by a message

@@ -3,7 +3,7 @@
 The approver_bot is an agent that decides in the person's place, within the
 modes the person allows in approver_bot_config.yaml (approver_bot_config.v2)
 and the one they chose when
-its session started. It posts from its own host account, qf.yaml
+its session started. It posts from its own host account, quality_framework_config.yaml
 review.approver_bot, so its approval never counts as a person's: it stands in
 for one only through this module's rules, which verify_delivery_reviewed_gate
 and record_checkpoint_tool apply.
@@ -26,7 +26,8 @@ pull request asks a person for:
 
 Never, whatever the mode or the criticality: the checkpoint decisions 1 to 3
 (diagrams, requirements, stack: the person's own review, D135 A); a change of
-the product's settings (qf.yaml, .gitmodules, approver_bot_config.yaml); the
+the product's settings (quality_framework_config.yaml, .gitmodules, approver_bot_config.yaml,
+llm_models_config.yaml); the
 release (checkpoint 5); a question of the requirements — the reviewer agent's
 request because a rating looks too low (condition 1), about a meaning
 (condition 2) or the scope (condition 3), and results that show a requirement
@@ -265,10 +266,11 @@ def check(config: ProductConfig) -> list[Finding]:
         findings.append(
             Finding(
                 "APPROVER_BOT_NOT_INDEPENDENT",
-                "qf.yaml",
+                "quality_framework_config.yaml",
                 None,
                 f"review.approver_bot {account} is also a reviewer agent or a person in "
-                "qf.yaml review: give the approver_bot an account of its own.",
+                "quality_framework_config.yaml review: give the approver_bot an account of its "
+                "own.",
             )
         )
     found = delivery(config.root, read_host())

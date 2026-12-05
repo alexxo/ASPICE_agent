@@ -2,7 +2,7 @@
 
 Checked before any stage, and not gates — they say whether the framework can
 run, not whether the product follows a practice:
-- qf.yaml exists and follows qf.v1;
+- quality_framework_config.yaml exists and follows qf.v1;
 - every slot names either a method shipped with the framework
   (quality-framework/<method>, resolved from this framework's plugins/) or a
   skill the agent can find on this machine, so it can load and run it.

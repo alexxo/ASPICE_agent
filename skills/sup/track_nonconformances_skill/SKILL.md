@@ -20,7 +20,7 @@ Also the lesson cards (retrospective actions) written after each release.
 
 - **The issues** labelled *non-conformance* and *retro-action* on the code
   host.
-- **qf.yaml** — *escalate_after_days*, how long a non-conformance may stay
+- **quality_framework_config.yaml** — *escalate_after_days*, how long a non-conformance may stay
   open.
 - **The proposed release** — these rules are checked while a release record
   has no tag yet (*record_baseline_skill*).
@@ -40,7 +40,7 @@ A delivery that was right needs no fix: its acceptance closes it.
 A change that reached the main branch without the delivery desk is recorded the
 same way: *found_in* names the merged pull request, or, for a commit pushed
 straight to the main branch, *commit* names its SHA, and the body says the
-cause — the change was wrong, or the gate was. A person in *qf.yaml
+cause — the change was wrong, or the gate was. A person in *quality_framework_config.yaml
 urgent_approvers*, not its author, accepts it by commenting */accept-delivery*
 on the issue (*review_code_skill* R11); the agent asks with a choice
 commented on the issue (*agent/ask_person_tool.py --markdown*), each option

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "llm_models_config_contract.v1",
+  "title": "llm_models_config.v1",
+  "description": "The LLM model of every task of the framework: llm_models_config.yaml at the product root, the one place a team names them. Each session's command (the .env of its side) has {model} where the model goes; the launcher fills it from this file. Changed only through a person's review (classify_pull_request_tool); the person's side (the reviewer, its three describe sessions, the approver_bot) reads it from the default branch, so a change on a branch never reaches them before the person merges it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["models"],
+  "properties": {
+    "models": {
+      "description": "Task -> the model its command runs on, as the agent's CLI names it (e.g. claude-opus-5-5, gpt-5). Every task is named.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orchestrator",
+        "clarify",
+        "tester",
+        "coder",
+        "reviewer",
+        "describe_tests",
+        "describe_design",
+        "expect_cases",
+        "approver_bot"
+      ],
+      "properties": {
+        "orchestrator": {"$ref": "#/$defs/model"},
+        "clarify": {"$ref": "#/$defs/model"},
+        "tester": {"$ref": "#/$defs/model"},
+        "coder": {"$ref": "#/$defs/model"},
+        "reviewer": {"$ref": "#/$defs/model"},
+        "describe_tests": {"$ref": "#/$defs/model"},
+        "describe_design": {"$ref": "#/$defs/model"},
+        "expect_cases": {"$ref": "#/$defs/model"},
+        "approver_bot": {"$ref": "#/$defs/model"}
+      }
+    }
+  },
+  "$defs": {
+    "model": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]*$"}
+  }
+}

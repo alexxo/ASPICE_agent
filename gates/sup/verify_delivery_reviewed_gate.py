@@ -1,7 +1,7 @@
 """verify_delivery_reviewed_gate — SUP.1 BP1, SWE.1 BP6, SWE.2 BP5, SWE.3 BP5: deliveries reviewed.
 
 The work travels in a pull request (NO_PULL_REQUEST). A reviewer agent — one of
-qf.yaml review.agents, never the author — approves the current head
+quality_framework_config.yaml review.agents, never the author — approves the current head
 (MISSING_AGENT_REVIEW; when it requested changes on that head, the finding
 says so) with every checklist item it asks for checked — logging
 only when it changes code — and its review record, a ```yaml review block
@@ -18,7 +18,7 @@ A person reviews the pull request when classify_pull_request_tool calls one:
 for the results of software verification, on the pull request that brings
 them (checkpoint 4); for a question of what is wanted — a gap a story marks
 that the reviewer agent approved, a weakened test, a finding closed without a
-change, the reviewer agent's request, a change of qf.yaml or .gitmodules; and
+change, the reviewer agent's request, a change of quality_framework_config.yaml or .gitmodules; and
 always for the architecture. Then a person approves the current head
 (MISSING_PERSON_APPROVAL): seal 4, the person's review on the host, never a
 file the agent could write (rules 1, 2, 7 and 14 of the quality assurance
@@ -27,7 +27,7 @@ that head (post_checkpoint_review_tool) exists — for the results, once the
 tree's verification report is written — has every item answered yes
 (REVIEW_ITEMS_UNANSWERED), and was not changed after the approval
 (REVIEW_CHANGED_AFTER_APPROVAL). A person is an approver that is no declared
-agent, not the approver_bot (qf.yaml review.approver_bot), no bot and not the
+agent, not the approver_bot (quality_framework_config.yaml review.approver_bot), no bot and not the
 author. The approver_bot stands in for the person only where
 verify_approver_bot_decisions_gate's rules allow it — its decision record
 then answers the review's items. After the merge, the files are not classified
@@ -36,7 +36,7 @@ merged pull request needs a person for the architecture, the product's
 settings, or its review record's request and disputes.
 
 A checkpoint decision (checkpoints 1, 2, 3 and 5) is given on the host: a
-pull request from branch checkpoint/<n> waits until qf.yaml review.architect
+pull request from branch checkpoint/<n> waits until quality_framework_config.yaml review.architect
 approves its head (MISSING_PERSON_APPROVAL), and the latest merge of every
 checkpoint the history holds — the record the approval gates read — merged a
 head the architect approved on that pull request (UNAPPROVED_MERGE); at
@@ -53,10 +53,10 @@ proves nothing. While a release is proposed, the same holds for every commit of
 the main branch since the last release, so a change that bypassed the delivery
 desk blocks the release until it is accepted after the fact: an issue labelled
 non-conformance names it (nonconformance.v1 found_in, or commit for a direct
-push), and a person in qf.yaml urgent_approvers, not its author, comments
+push), and a person in quality_framework_config.yaml urgent_approvers, not its author, comments
 /accept-delivery on it (rule 12 of the quality assurance stage). A revert alone
 leaves the commit in the history, so it is accepted the same way, fixed_by the
-revert. The commit that started the product (the one adding qf.yaml) and those
+revert. The commit that started the product (the one adding quality_framework_config.yaml) and those
 before it are exempt.
 
     python gates/sup/verify_delivery_reviewed_gate.py [--root PRODUCT]
@@ -95,7 +95,7 @@ from tools.read_commit_range_tool import (  # noqa: E402
     resolve_base,
 )
 from tools.read_host_tool import Delivery, Host, PullRequest, delivery, read_host  # noqa: E402
-from tools.read_product_config_tool import ProductConfig  # noqa: E402
+from tools.read_product_config_tool import CONFIG_FILE, ProductConfig  # noqa: E402
 from tools.run_gate_command_tool import run_gate_command  # noqa: E402
 from tools.write_release_tool import last_release, pending  # noqa: E402
 
@@ -222,9 +222,9 @@ def _changes_requested(pull: PullRequest, agents: set[str]) -> list[str]:
 
 
 def _start(root) -> str | None:
-    """The commit that started the product: the first to add qf.yaml."""
+    """The commit that started the product: the first to add quality_framework_config.yaml."""
     run = subprocess.run(
-        ["git", "-C", str(root), "log", "--diff-filter=A", "--format=%H", "--", "qf.yaml"],
+        ["git", "-C", str(root), "log", "--diff-filter=A", "--format=%H", "--", CONFIG_FILE],
         capture_output=True,
         text=True,
     )

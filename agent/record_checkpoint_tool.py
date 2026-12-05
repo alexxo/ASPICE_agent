@@ -2,8 +2,8 @@
 
 The person decides on the code host, never in the agent's session (v4.0.0): the
 work of checkpoint <n> travels in a pull request from branch checkpoint/<n>, and
-qf.yaml review.architect approves its head — at checkpoint 5 on behalf of the
-customer, qf.yaml customer — or requests changes with the reason. This tool
+quality_framework_config.yaml review.architect approves its head — at checkpoint 5 on behalf of the
+customer, quality_framework_config.yaml customer — or requests changes with the reason. This tool
 waits for that decision and never takes it: it reads the architect's review of
 the head and the crossing sign (qf/merge), and once the architect approved the
 head and the sign says Ready to merge, it merges with a merge commit. At

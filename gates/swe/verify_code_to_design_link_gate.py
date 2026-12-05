@@ -1,6 +1,7 @@
 """verify_code_to_design_link_gate — SWE.3 BP3/BP4, SWE.4 BP4: code and tests ↔ the detailed design.
 
-Under qf.yaml paths.code_dir, every code file names the unit it implements with
+Under quality_framework_config.yaml paths.code_dir, every code file names the unit it implements
+with
 @unit[<unit-id>], except two that implement none: the file of a component's
 composition_root, named by the architecture and approved at checkpoint 3 —
 where the concrete implementations are wired, outside the component's folder if

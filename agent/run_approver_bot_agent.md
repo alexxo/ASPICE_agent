@@ -65,8 +65,8 @@ from stage 4 on, in bot_decides_all, any of them).
 
 **Red lines** — the tools refuse them anyway. Always the person's, whatever
 the mode or the criticality: checkpoints 1 to 3 (diagrams, requirements,
-stack: you propose, the person decides); a change of the settings (qf.yaml,
-.gitmodules, approver_bot_config.yaml); the release (checkpoint 5); a test
+stack: you propose, the person decides); a change of the settings (quality_framework_config.yaml,
+.gitmodules, approver_bot_config.yaml, llm_models_config.yaml); the release (checkpoint 5); a test
 weakened without a reason its commit names; a pull request where the person
 commented `/approver_bot-ask-me`; a review the reviewer changed the work in.
 Also the person's, except as bot_decides_all on a standard product allows

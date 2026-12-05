@@ -50,7 +50,8 @@ AREAS = (
 )
 # The areas a product cannot do without: the gates run their tools.
 NEEDED = ("language", "test_runner", "lint", "format", "secrets_scanner", "dependencies_scanner")
-# The areas the framework gives: the host's tool, or the qf.yaml slot that names it.
+# The areas the framework gives: the host's tool, or the quality_framework_config.yaml slot that
+# names it.
 GIVEN = {
     "version_control": "GitHub",
     "ci_cd": "GitHub Actions",

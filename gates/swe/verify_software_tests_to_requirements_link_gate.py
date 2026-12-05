@@ -1,7 +1,7 @@
 """verify_software_tests_to_requirements_link_gate — SWE.6 BP1–BP4: every requirement tested.
 
 Every requirement that is neither a constraint nor measured has a passing
-software-level test — a file under qf.yaml paths.software_tests_dir matching
+software-level test — a file under quality_framework_config.yaml paths.software_tests_dir matching
 the software suite's test_files in the plan — that names it as @sdoc[<REQ-UID>]: in the
 e2e suite for level system, in the software suite for level software
 (decisions 3 and 4 of the software verification stage). No marker names a

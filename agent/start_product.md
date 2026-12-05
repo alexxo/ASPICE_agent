@@ -18,7 +18,7 @@ hand.
 
 ## 1. Is the product already started?
 
-If `<product>/qf.yaml` exists, the product is set up: change nothing, and follow
+If `<product>/quality_framework_config.yaml` exists, the product is set up: change nothing, and follow
 `<framework>/agent/run_aspice_agent.md` from its step 1.
 
 ## 2. Ask the values only the person knows

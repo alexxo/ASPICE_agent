@@ -506,10 +506,13 @@ seen = sorted(os.path.join(d, f) for d, _, fs in os.walk('.') for f in fs)
 assert seen == ['./criteria.yaml', './docs/glossary.md'], seen
 assert 'QF_HOST_TOKEN' not in os.environ and 'GH_TOKEN' not in os.environ
 for req in yaml.safe_load(open('criteria.yaml')):
-    print(f"- requirement: {req['requirement']}")
-    print("  criterion: 1")
-    print("  case: the sign-in is taken")
+    for c in req['criteria']:
+        print(f"- requirement: {req['requirement']}")
+        print(f"  criterion: {c['criterion']}")
+        print("  case: the sign-in is taken")
 """
+
+HALF = EXPECTER.replace("for c in req['criteria']:", "for c in req['criteria'][:1]:")
 
 
 def _sessions(expecter=EXPECTER):
@@ -622,7 +625,7 @@ def test_the_watcher_tells_the_design_as_stories_in_a_folder_of_designs_only(
     w.command = review
     w.once()
     told = f".qf/reviews/7-{head[:7]}.stories.yaml"
-    assert told in prompts[0] and "never write or change a story yourself" in prompts[0]
+    assert told in prompts[0] and "never write or change a story" in prompts[0]
     assert "gap: true" in (w.config.root / told).read_text()
     assert "approved" in shown[-1]
 
@@ -698,13 +701,15 @@ def test_the_watcher_lists_the_expected_cases_from_the_criteria_alone(pulled):
 
     w.command = review
     w.once()
-    listed = f".qf/reviews/7-{head[:7]}.expected.yaml"
-    assert listed in prompts[0] and "never add, drop or change a case yourself" in prompts[0]
-    cases = (w.config.root / listed).read_text()
+    listed = f".qf/reviews/7-{head[:7]}.cases.yaml"
+    assert listed in prompts[0] and "never add, drop or change a case" in prompts[0]
+    cases = (w.config.root / f".qf/reviews/7-{head[:7]}.expected.yaml").read_text()
     assert [line for line in cases.splitlines() if "requirement" in line] == [
-        "- requirement: REQ-0049",
-        "- requirement: REQ-0050",
-        "- requirement: REQ-0053",
+        f"- requirement: {uid}" for uid in ("REQ-0049", "REQ-0050", "REQ-0053") for _ in (1, 2)
+    ]
+    numbered = (w.config.root / listed).read_text()
+    assert [line for line in numbered.splitlines() if line.startswith("- id:")] == [
+        f"- id: E{i}" for i in range(1, 7)
     ]
     assert "approved" in shown[-1]
 
@@ -999,7 +1004,6 @@ def test_an_approval_carries_over_when_nothing_the_review_read_changed(changed):
     ("change", "files", "decision"),
     [
         (lambda root: (root / "NOTES.md").write_text("changed"), ["NOTES.md"], "APPROVED"),
-        (_feedback, ["NOTES.md", "FRAMEWORK_FEEDBACK.md"], "APPROVED"),  # the pull request's own
         (_feedback, ["NOTES.md"], "CHANGES_REQUESTED"),  # nothing approved to carry
     ],
 )
@@ -1018,6 +1022,75 @@ def test_an_approval_is_not_carried_over_otherwise(changed, change, files, decis
     w.command = review
     w.once()
     assert len(reviewed) == 1 and "This is a later round" in reviewed[0]
+
+
+def test_the_feedback_log_carries_over_also_when_the_pull_request_changes_it(changed):
+    """D1 A: the framework's feedback log is never what the review read."""
+    w, shown, head = changed
+    w.host.posted.append(Review(AGENT, "APPROVED", head, body="- [x] correctness"))
+    _next_head(w, head, _feedback, ["NOTES.md", "FRAMEWORK_FEEDBACK.md"])
+    posted = []
+    w.post = lambda number, at, body: posted.append(body)
+    w.command = lambda prompt: pytest.fail("only the feedback log changed")
+    w.once()
+    assert len(posted) == 1 and shown[-1].endswith("carried over")
+
+
+def _main_moves(root):
+    """main gets a file of its own, reviewed there."""
+    import subprocess
+
+    from product_builder import commit_all
+
+    subprocess.run(["git", "-C", str(root), "checkout", "-q", "main"], check=True)
+    (root / "MAIN.md").write_text("merged from main\n")
+    commit_all(root, "a change reviewed on main")
+
+
+def test_files_now_as_on_the_default_branch_carry_over(changed):
+    """D1 A: a merge of main brings files reviewed there; the approval stays."""
+    w, shown, head = changed
+    _main_moves(w.config.root)
+    w.main_ref = lambda: "main"
+    w.host.posted.append(Review(AGENT, "APPROVED", head, body="- [x] correctness"))
+
+    def merge(root):
+        (root / "MAIN.md").write_text("merged from main\n")
+        _feedback(root)
+
+    _next_head(w, head, merge, ["NOTES.md"])
+    posted = []
+    w.post = lambda number, at, body: posted.append(body)
+    w.command = lambda prompt: pytest.fail("only main's files changed")
+    w.once()
+    assert len(posted) == 1
+    assert "FRAMEWORK_FEEDBACK.md, MAIN.md" in posted[0]
+
+
+def test_a_blocked_carry_over_names_the_files_in_the_line_and_the_log(changed):
+    """D4 A: an approval that cannot carry over says why, where it is kept."""
+    w, shown, head = changed
+    _main_moves(w.config.root)
+    w.main_ref = lambda: "main"
+    w.host.posted.append(Review(AGENT, "APPROVED", head))
+
+    def edit(root):
+        (root / "MAIN.md").write_text("not as on main\n")
+        (root / "NOTES.md").write_text("changed")
+
+    new = _next_head(w, head, edit, ["NOTES.md", "MAIN.md"])
+    w.post = lambda *args: pytest.fail("carried over")
+
+    def review(prompt):
+        w.host.posted.append(Review(AGENT, "APPROVED", new))
+        return [sys.executable, "-c", "print('reviewed')"]
+
+    w.command = review
+    w.once()
+    why = f"Full review although {head[:7]} was approved: changed since, not carried over: "
+    assert any(why + "MAIN.md, NOTES.md." in line for line in shown)
+    log = w.config.root / f".qf/reviews/7-{new[:7]}.log"
+    assert log.read_text().splitlines()[0] == why + "MAIN.md, NOTES.md."
 
 
 def test_a_review_adds_its_cost_to_the_ledger_under_its_pull_request(watcher, tmp_path):
@@ -1040,3 +1113,123 @@ def test_a_review_adds_its_cost_to_the_ledger_under_its_pull_request(watcher, tm
         1.1,
     )
     assert (w.config.root / ".qf/reviews/7-7777777.log").read_text() == "approved"
+
+
+def test_an_answer_that_leaves_a_criterion_out_is_asked_again(pulled):
+    """D5 A: the watcher's checklist names every criterion; a refused answer is asked
+    once more, told why, and kept after that with what it still leaves out logged."""
+    w, shown, head = pulled
+    prompts = []
+
+    def sessions(prompt):
+        prompts.append(prompt)
+        if prompt.startswith("Describe the tests"):
+            return [sys.executable, "-c", DESCRIBER]
+        return [sys.executable, "-c", HALF]
+
+    w.describe = sessions
+    _reviewed_again(w, head)
+    expected = [p for p in prompts if p.startswith("List the cases")]
+    assert len(expected) == 2
+    assert "## Your checklist" in expected[0] and "criterion 2" in expected[0]
+    assert "Your first answer was refused: it leaves out" in expected[1]
+    log = w.config.root / f".qf/reviews/7-{head[:7]}.expected.log"
+    assert "Left out after asking twice:" in log.read_text()
+    assert "approved" in shown[-1]
+
+
+def test_the_tests_checklist_names_every_test_of_the_files(pulled):
+    """D5 A: the watcher lists the tests itself, so none is left out unseen."""
+    w, shown, head = pulled
+    prompts = []
+
+    def sessions(prompt):
+        prompts.append(prompt)
+        return _sessions()(prompt)
+
+    w.describe = sessions
+    _reviewed_again(w, head)
+    described = next(p for p in prompts if p.startswith("Describe the tests"))
+    assert "Describe exactly these 1 tests" in described
+    assert "- st/software/test_sign_in_form.py :: test_the_form_takes_the_sign_in" in described
+
+
+def test_the_watcher_checks_the_preconditions_once_for_the_reviewer(watcher, monkeypatch):
+    """E2: the account and read_config are checked by the watcher, and the session
+    is told to skip them."""
+    import agent.read_config_tool
+
+    w, host, shown, _ = watcher
+    monkeypatch.setattr(agent.read_config_tool, "read_config", lambda root: (object(), []))
+    w.login = lambda: AGENT
+    prompts = []
+
+    def review(prompt):
+        prompts.append(prompt)
+        host.posted.append(Review(AGENT, "APPROVED", "7" * 40))
+        return [sys.executable, "-c", "print('approved')"]
+
+    w.command = review
+    w.once()
+    assert f"The watcher checked the preconditions for you: gh acts as {AGENT}" in prompts[0]
+    assert "Skip the runbook's Preconditions" in prompts[0]
+
+
+@pytest.mark.parametrize(
+    ("account", "said"),
+    [("dev-alice", "The token acts as dev-alice"), (AGENT, "configuration is not valid")],
+)
+def test_a_failed_precondition_stops_before_the_session(watcher, account, said):
+    w, host, shown, _ = watcher
+    w.login = lambda: account
+    w.command = lambda prompt: pytest.fail("the review must not start")
+    w.once()
+    text = " ".join(" ".join(line.strip("# ") for line in s.splitlines()) for s in shown)
+    assert "REVIEW STOPPED" in text and said in text
+
+
+def test_cases_keep_the_test_the_last_approval_found(pulled):
+    """P2 B: an expected case whose test file is unchanged since the approval keeps
+    its test; the reviewer gives only the rest."""
+    import yaml
+
+    from product_builder import SOFTWARE_TEST
+
+    from tools.post_review_tool import render
+
+    w, shown, head = pulled
+    w.describe = _sessions()
+    _reviewed_again(w, head)
+    listed = w.config.root / f".qf/reviews/7-{head[:7]}.expected.yaml"
+    cases = yaml.safe_load(listed.read_text())
+    found = f"{SOFTWARE_TEST}::test_the_form_takes_the_sign_in"
+    record = {
+        "person": "none",
+        "findings": [],
+        "expected": [{**c, "test": found} for c in cases[:1]]
+        + [{**c, "test": "missing"} for c in cases[1:]],
+    }
+    w.host.posted[:] = [Review(AGENT, "APPROVED", head, body=render(set(), "", (), record))]
+
+    def note(root):
+        (root / "NOTES.md").write_text("a note\n")
+
+    new = _next_head(w, head, note, [SOFTWARE_TEST, "NOTES.md"])
+    w.main_ref = None
+    prompts = []
+
+    def review(prompt):
+        prompts.append(prompt)
+        w.host.posted.append(Review(AGENT, "APPROVED", new))
+        return [sys.executable, "-c", "print('reviewed')"]
+
+    w.command = review
+    w.once()
+    numbered = yaml.safe_load(
+        (w.config.root / f".qf/reviews/7-{new[:7]}.cases.yaml").read_text()
+    )
+    assert [c["id"] for c in numbered] == [f"E{i}" for i in range(1, len(cases) + 1)]
+    assert numbered[0]["test"] == found
+    assert all(c["test"] is None for c in numbered[1:])  # missing is asked again
+    assert f"--described .qf/reviews/7-{new[:7]}" in prompts[0]
+    assert "do not copy them into your record" in prompts[0]

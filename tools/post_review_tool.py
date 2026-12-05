@@ -3,7 +3,7 @@
 The reviewer agent posts from its own account — its token in QF_HOST_TOKEN for
 its session — never the author's: GitHub forbids approving one's own pull
 request, and verify_delivery_reviewed_gate counts only approvals from the accounts in
-qf.yaml review.agents. The review is given on the head the reviewer read
+quality_framework_config.yaml review.agents. The review is given on the head the reviewer read
 (--head, the full SHA the watcher names): never on a head pushed while it read
 (FB-11, D126), and an approval is refused once the pull request has moved on.
 An approval needs every checklist item the pull request asks for checked
@@ -13,6 +13,14 @@ became of every finding, and the tests described for the person's review; it
 goes into the body as a ```yaml review block. A request for changes names the
 items that fail (--failing) and the findings (--findings, a text file).
 
+Started by the watcher, the reviewer writes only its own part of the record —
+person, findings, gaps, summary, and under `cases` the test of each expected
+case the watcher left open (`E7: <file>::<test>` or `missing`) — and posts with
+--described .qf/reviews/<n>-<sha7>: the tool puts in the watcher's described
+tests and stories and its numbered expected cases, each with its test, so the
+lists are never copied by hand (P2 B). A case left without a test, or an id
+the watcher did not give, posts nothing.
+
 GitHub refuses a body over 65,536 characters. A record too long for one body
 keeps its person and findings in the review; its longest lists (tests,
 expected, stories, gaps) go, cut into numbered parts, into comments posted on
@@ -21,7 +29,7 @@ the pull request just before it, each a ```yaml review_part block
 them again (FB-16, D127).
 
     python tools/post_review_tool.py --pull-request N --head SHA --decision approve \\
-        --record review.yaml
+        --record review.yaml [--described .qf/reviews/N-SHA7]
     python tools/post_review_tool.py --pull-request N --head SHA --decision request_changes \\
         --failing correctness --findings findings.md
 """
@@ -54,6 +62,7 @@ __all__ = [
     "MARK",
     "TooLarge",
     "checklist",
+    "fill",
     "render",
     "required_items",
     "split",
@@ -160,6 +169,45 @@ def _part(parts: str, head: str, name: str, number: int, of: int, entries: list)
     )
 
 
+def fill(record: dict, prefix: str) -> tuple[dict, str]:
+    """The record completed from the watcher's described files at prefix: its
+    tests and stories as they are, and its numbered expected cases with the test
+    the watcher kept or the record's `cases` gives. Returns the record and, when
+    it cannot be completed, why."""
+    import yaml
+
+    record = dict(record)
+    given = record.pop("cases", None) or {}
+    if not isinstance(given, dict):
+        return record, "`cases` maps each case's id to its test (E7: <file>::<test>)."
+    for what in ("tests", "stories"):
+        found = Path(f"{prefix}.{what}.yaml")
+        if found.is_file():
+            record[what] = yaml.safe_load(found.read_text()) or []
+    numbered = Path(f"{prefix}.cases.yaml")
+    if not numbered.is_file():
+        return record, (f"no case to give a test to: {numbered} does not exist" if given else "")
+    cases = yaml.safe_load(numbered.read_text()) or []
+    unknown = sorted(set(given) - {c["id"] for c in cases})
+    if unknown:
+        return record, f"`cases` names ids {numbered} does not have: {', '.join(unknown)}."
+    expected, open_ = [], []
+    for case in cases:
+        test = given.get(case["id"]) or case.get("test")
+        if not test:
+            open_.append(case["id"])
+            continue
+        fields = {k: case[k] for k in ("requirement", "criterion", "case")}
+        expected.append({**fields, "test": str(test)})
+    if open_:
+        return record, (
+            f"no test given for {', '.join(open_)}: give each under `cases` "
+            "(<file>::<test>, or missing)."
+        )
+    record["expected"] = expected
+    return record, ""
+
+
 def checklist(body: str) -> dict[str, bool] | None:
     """Each item of the review's checklist and whether it is checked; None
     without the checklist."""
@@ -228,6 +276,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--failing", nargs="*", default=[], choices=CHECKLIST)
     parser.add_argument("--findings", type=Path, help="text file with the findings")
     parser.add_argument("--record", type=Path, help="the review record, a review.v1 YAML file")
+    parser.add_argument(
+        "--described",
+        help="the watcher's described files, .qf/reviews/<n>-<sha7>: into the record",
+    )
     args = parser.parse_args(argv)
     findings = args.findings.read_text() if args.findings else ""
     if not _SHA.match(args.head):
@@ -243,6 +295,10 @@ def main(argv: list[str] | None = None) -> int:
         from tools.validate_contract_tool import validate
 
         record = yaml.safe_load(args.record.read_text())
+        if args.described and isinstance(record, dict):
+            record, why = fill(record, args.described)
+            if why:
+                parser.error(f"{args.record}: {why}")
         problems = validate(record, "review")
         if problems:
             where = problems[0].path or "the record"

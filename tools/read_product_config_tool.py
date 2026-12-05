@@ -1,7 +1,7 @@
-"""Read and validate the product's framework configuration, qf.yaml.
+"""Read and validate the product's framework configuration, quality_framework_config.yaml.
 
 Gates and the agent both need to know where the work products live. This tool
-reads qf.yaml at the product root, checks it against qf.v1 and resolves every
+reads quality_framework_config.yaml at the product root, checks it against qf.v1 and resolves every
 path under the root, so no gate depends on the agent to find its inputs. A
 missing or invalid file is a ConfigError, which a gate turns into a finding and
 fails closed on.
@@ -24,6 +24,7 @@ from tools.validate_contract_tool import validate
 __all__ = [
     "APPROVER_BOT_CONFIG_FILE",
     "CONFIG_FILE",
+    "OLD_CONFIG_FILE",
     "ApproverBotConfig",
     "ConfigError",
     "ProductConfig",
@@ -31,13 +32,14 @@ __all__ = [
     "read_product_config",
 ]
 
-CONFIG_FILE = "qf.yaml"
+CONFIG_FILE = "quality_framework_config.yaml"
+OLD_CONFIG_FILE = "qf.yaml"  # its name before 5.13.0
 APPROVER_BOT_CONFIG_FILE = "approver_bot_config.yaml"
 PERSON_DECIDES = "person_decides"
 
 
 class ConfigError(Exception):
-    """qf.yaml is missing (MISSING_CONFIG) or invalid (INVALID_CONFIG)."""
+    """quality_framework_config.yaml is missing (MISSING_CONFIG) or invalid (INVALID_CONFIG)."""
 
     def __init__(self, rule: str, line: int | None, message: str):
         super().__init__(message)
@@ -97,6 +99,13 @@ def read_product_config(root: Path) -> ProductConfig:
     root = Path(root)
     file = root / CONFIG_FILE
     if not file.is_file():
+        if (root / OLD_CONFIG_FILE).is_file():
+            raise ConfigError(
+                "MISSING_CONFIG",
+                None,
+                f"{OLD_CONFIG_FILE} is now named {CONFIG_FILE}: rename it "
+                f"(git mv {OLD_CONFIG_FILE} {CONFIG_FILE}) and commit; its content stays.",
+            )
         raise ConfigError("MISSING_CONFIG", None, f"No {CONFIG_FILE} at the product root ({root}).")
     try:
         data = read_yaml_file(file)

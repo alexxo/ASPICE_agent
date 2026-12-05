@@ -80,7 +80,12 @@ def test_a_person_with_nothing_to_tick_is_still_told_who_and_why(product, tmp_pa
     """FB-43: a change of the product's settings got no comment at all."""
     record = {"person": "none", "findings": [], "summary": "It moves the framework pin."}
     head = git_head(product)
-    data = pull_request(25, head, files=["qf.yaml"], reviews=[review(AGENT, head, record=record)])
+    data = pull_request(
+        25,
+        head,
+        files=["quality_framework_config.yaml"],
+        reviews=[review(AGENT, head, record=record)],
+    )
     pull = FileHost(write_host(tmp_path / "host.json", pulls=[data])).pull_request(HOST_REPO, 25)
     body = _render(product, pull, record)
     assert "@lead-bob" in body and "It changes the product's settings." in body

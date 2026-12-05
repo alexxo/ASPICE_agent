@@ -14,7 +14,7 @@
       "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
     "changed": {
-      "description": "The configuration items (as qf.yaml declares them) changed since the previous release tag; every item for the first release.",
+      "description": "The configuration items (as quality_framework_config.yaml declares them) changed since the previous release tag; every item for the first release.",
       "type": "array",
       "uniqueItems": true,
       "items": {

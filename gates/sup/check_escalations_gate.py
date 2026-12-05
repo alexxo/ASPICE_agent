@@ -1,6 +1,6 @@
 """check_escalations_gate — SUP.1 BP7: no fault left open is forgotten.
 
-While a release is proposed, every open non-conformance older than qf.yaml
+While a release is proposed, every open non-conformance older than quality_framework_config.yaml
 escalate_after_days — counted from its issue's creation (decision 11 of the
 problem resolution stage) — is labelled escalated and assigned to a person who
 can decide (UNESCALATED_NONCONFORMANCE). That the escalation leads to a decision

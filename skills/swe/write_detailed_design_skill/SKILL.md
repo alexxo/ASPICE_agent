@@ -12,7 +12,7 @@ description: "Rules for the detailed design of SWE.3: per component its units fr
 
 ## What it governs
 
-The detailed design, in *qf.yaml paths.detailed_design_dir*: for every component
+The detailed design, in *quality_framework_config.yaml paths.detailed_design_dir*: for every component
 of the architecture, the software units it is made of, their inputs and outputs,
 how they call each other, and two diagrams that show the same. The diagram
 plugin (e.g. Archify) draws the diagrams; this skill says what the framework

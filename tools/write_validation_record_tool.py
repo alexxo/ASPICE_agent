@@ -10,7 +10,7 @@ automated scenario — pass when every test of its file passed. The results a
 person entered for a scenario run by hand are kept while the deployed commit
 stays the same; a new deployment starts a new record.
 
-A scenario is a file under qf.yaml paths.validation_scenarios_dir that names a
+A scenario is a file under quality_framework_config.yaml paths.validation_scenarios_dir that names a
 wish with @wish[W-<n>]; it is automated when it matches the validation suite's
 test_files, run by a person otherwise (decision 5). The gates of
 stage 11 read the scenarios, the wishes a release affects and the records with

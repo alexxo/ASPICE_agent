@@ -22,14 +22,14 @@ The scenarios arrive with the deliveries, so a release pull request adds only
 its records (decision 6 of the validation stage). A release is validated on
 its pull request from branch *checkpoint/5*: after the release record
 (*record_baseline_skill*), the product's own pipeline deploys it to staging,
-the scenarios run there, the validation record is committed, and qf.yaml
-*review.architect* accepts or rejects it on behalf of qf.yaml *customer*
+the scenarios run there, the validation record is committed, and quality_framework_config.yaml
+*review.architect* accepts or rejects it on behalf of quality_framework_config.yaml *customer*
 (checkpoint 5). The merge, and the tag and the GitHub Release after it, wait
 for the acceptance.
 
 ## Inputs
 
-- **The wishes** (qf.yaml *paths.wishes_file*) — every wish needs a scenario.
+- **The wishes** (quality_framework_config.yaml *paths.wishes_file*) — every wish needs a scenario.
 - **The scenarios** under *paths.validation_scenarios_dir* — a file naming a
   wish with *@wish[W-&lt;n&gt;]*; an automated test when it matches the
   validation suite's *test_files*, written steps run by a person otherwise.

@@ -12,7 +12,7 @@ description: "Rules for the software architecture of SWE.2: one component per no
 
 ## What it governs
 
-The architecture, in *qf.yaml paths.architecture_dir*: the components and the
+The architecture, in *quality_framework_config.yaml paths.architecture_dir*: the components and the
 interfaces between them, derived from the approved architecture diagram and the
 approved requirements. Each element of the diagram becomes one element of the
 architecture, so the two never drift apart.

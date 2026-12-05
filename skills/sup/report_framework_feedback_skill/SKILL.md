@@ -13,7 +13,7 @@ description: "Rules for the framework feedback log (principle #47): every framew
 
 ## What it governs
 
-The product's framework feedback log, *qf.yaml paths.framework_feedback_file*,
+The product's framework feedback log, *quality_framework_config.yaml paths.framework_feedback_file*,
 copied from the framework's *templates/FRAMEWORK_FEEDBACK.md*. The framework's
 defects are invisible to the framework: a gate that passes without checking
 leaves no red build behind. The log makes such a finding survive the session

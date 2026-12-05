@@ -21,8 +21,8 @@ rules ask for.
 
 ## Inputs
 
-- The **customer's wishes** (*W-01*, *W-02*, …), in *qf.yaml paths.wishes_file*.
-- **qf.yaml** — *paths.diagrams_dir*.
+- The **customer's wishes** (*W-01*, *W-02*, …), in *quality_framework_config.yaml paths.wishes_file*.
+- **quality_framework_config.yaml** — *paths.diagrams_dir*.
 - The **existing diagrams**, if any — grow them, do not redraw them.
 - On a retry: the **findings** of the previous attempt; at checkpoint 1: the
   architect's comment.

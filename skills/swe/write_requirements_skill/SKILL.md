@@ -29,7 +29,7 @@ contract.
   an input.
 - The **customer's wishes** (*W-01*, *W-02*, …) — the origin of constraint
   requirements the diagram cannot show (e.g. *must run on Java 21*).
-- **qf.yaml** — *paths.requirements_dir* and *paths.glossary_file*.
+- **quality_framework_config.yaml** — *paths.requirements_dir* and *paths.glossary_file*.
 - The **existing requirements**, so UIDs stay unique and Refines targets exist.
 - On a retry: the **findings** of the previous attempt (*findings.v1*). Fix
   exactly what they name.
@@ -77,7 +77,7 @@ and *watched_by*.
 | R11 | Every domain term in a statement or criterion is marked *_term_* and defined in the glossary — see *define_glossary_terms_skill* | check_glossary_gate · UNDEFINED_TERM, UNMARKED_TERM, ALIAS_USED |
 | R12 | Each message of the sequence diagram produces at least one acceptance criterion | Checkpoint 2 |
 | R13 | System-level requirements derive from system-level diagrams (architecture, workflow, dataflow, lifecycle); software-level ones from the feature's sequence diagram | verify_requirements_to_diagram_link_gate · LEVEL_MISMATCH |
-| R14 | Write only requirement files. Never edit a diagram, an invariants file, an approval or *qf.yaml* | Checkpoint 2 |
+| R14 | Write only requirement files. Never edit a diagram, an invariants file, an approval or *quality_framework_config.yaml* | Checkpoint 2 |
 | R15 | Each requirement states one behaviour; two behaviours are two requirements | Checkpoint 2 |
 | R16 | The architect reviews the requirements on the review page (*&lt;requirements_dir&gt;/review.html*), rendered from the current files by *agent/render_review_tool.py*, never written by hand: each system-level requirement (shaded) followed by the software-level ones refining it (indented), every field, what changed since the previous approval marked word by word, the diagrams changed since then named; an approval on a page the files no longer render is refused | verify_requirements_approval_gate · MISSING_REVIEW_PAGE, REVIEW_PAGE_OUTDATED |
 | R17 | The approval covers the diagrams the requirements are derived from: a changed diagram withdraws it, and the requirements are reviewed again against it | verify_requirements_approval_gate · APPROVAL_OUTDATED |

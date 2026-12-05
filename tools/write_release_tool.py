@@ -1,6 +1,6 @@
 """Write the release record of the next release: its version, what changed, the framework.
 
-A release is a pull request that adds a release record (release.v1) to qf.yaml
+A release is a pull request that adds a release record (release.v1) to quality_framework_config.yaml
 paths.releases_dir; after its merge CI tags the merge commit v<version>
 (decision 1 of the configuration management stage). The version is computed,
 never chosen (decision 2): from the Conventional Commits since the last release
@@ -64,8 +64,8 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def config_items(config: ProductConfig) -> list[str]:
-    """The configuration items (SUP.8 BP1): qf.yaml and every path it declares —
-    the framework pin included — then the product's own. The release and
+    """The configuration items (SUP.8 BP1): quality_framework_config.yaml and every
+    path it declares — the framework pin included — then the product's own. The release and
     validation records are evidence of the baselines, not items (decision 9 of
     the validation stage)."""
     paths = [

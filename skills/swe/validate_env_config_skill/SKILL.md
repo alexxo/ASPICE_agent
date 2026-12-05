@@ -14,7 +14,7 @@ description: "Rules for environment variables (principle #23): declared with the
 
 The environment variables the product's code reads — its configuration. They
 are a design choice, so they are declared with the detailed design (stage 4),
-in *qf.yaml paths.env_variables_file*. The tester then writes, for every
+in *quality_framework_config.yaml paths.env_variables_file*. The tester then writes, for every
 required one, a unit test showing the software stops at start-up when it is
 missing or invalid (stage 5); the coder reads only declared variables, the way
 the stack's read patterns describe (stage 6).
@@ -25,7 +25,7 @@ the stack's read patterns describe (stage 6).
 - The **requirements**, above all constraints and security ones, for values
   that must not be built in.
 - The **tech stack** — *env_read_patterns*, how the code reads a variable.
-- **qf.yaml** — *paths.env_variables_file*.
+- **quality_framework_config.yaml** — *paths.env_variables_file*.
 - On a retry: the **findings** of the previous attempt.
 
 ## Contract

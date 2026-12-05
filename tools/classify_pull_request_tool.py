@@ -14,8 +14,9 @@ the gates'. So a person is called into a pull request only:
   against the base; a finding withdrawn or disputed without a change; the
   reviewer agent asks for a person, for one of five conditions; a story of a
   changed design marks a gap (⚠) the reviewer agent approved, so no
-  requirement answers it; or the product's settings change (qf.yaml,
-  .gitmodules, approver_bot_config.yaml);
+  requirement answers it; or the product's settings change
+  (quality_framework_config.yaml, .gitmodules, approver_bot_config.yaml,
+  llm_models_config.yaml);
 - always for the architecture.
 
 Never one chosen by number, and never for the build itself: a changed
@@ -225,7 +226,13 @@ def always(config: ProductConfig, files) -> str | None:
     architecture = config.relative(config.architecture_dir).rstrip("/") + "/"
     if any(f.startswith(architecture) for f in files):
         return f"changes the architecture ({architecture})"
-    touched = sorted({".gitmodules", "qf.yaml", "approver_bot_config.yaml"} & set(files))
+    settings = {
+        ".gitmodules",
+        "quality_framework_config.yaml",
+        "approver_bot_config.yaml",
+        "llm_models_config.yaml",
+    }
+    touched = sorted(settings & set(files))
     if touched:
         return f"changes the product's settings ({', '.join(touched)})"
     return None

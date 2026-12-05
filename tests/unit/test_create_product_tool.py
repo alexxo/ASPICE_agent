@@ -100,7 +100,7 @@ def args(root):
 def test_a_new_product_gets_a_valid_configuration(product):
     assert create_product_tool.main(args(product)) == 0
 
-    qf = yaml.safe_load((product / "qf.yaml").read_text())
+    qf = yaml.safe_load((product / "quality_framework_config.yaml").read_text())
     assert validate(qf, "qf") == []
     assert qf["review"]["agents"] == ["qf-reviewer-bot"]
     assert qf["review"]["people"] == ["lead-ana"]
@@ -128,7 +128,7 @@ def test_a_cloned_framework_becomes_the_submodule_of_a_new_repository(cloned, fr
     assert url == framework_repo.as_uri()
     tagged = git(framework_repo, "rev-parse", "v1.0.0^{commit}")
     assert git(cloned, "ls-files", "--stage", ".framework").startswith("160000 " + tagged)
-    assert (cloned / "qf.yaml").exists()
+    assert (cloned / "quality_framework_config.yaml").exists()
 
 
 def test_a_clone_in_an_existing_repository_is_adopted(cloned, framework_repo):
@@ -147,7 +147,7 @@ def test_a_clone_without_origin_is_refused(cloned, capsys):
 
     assert create_product_tool.main(args(cloned)) == 2
     assert not (cloned / ".git").exists()
-    assert not (cloned / "qf.yaml").exists()
+    assert not (cloned / "quality_framework_config.yaml").exists()
     assert "origin" in capsys.readouterr().err
 
 
@@ -172,7 +172,8 @@ def test_code_owners_guard_what_the_delivery_gate_guards(product):
         ["/.github/workflows/quality_gates.yml", *owners],
         ["/.framework", *owners],
         ["/.gitmodules", *owners],
-        ["/qf.yaml", *owners],
+        ["/quality_framework_config.yaml", *owners],
+        ["/llm_models_config.yaml", *owners],
         ["/docs/architecture/", *owners],
     ]
 
@@ -216,7 +217,7 @@ def test_a_framework_outside_the_product_is_refused(product, framework_repo, cap
     monkeypatch.setattr(create_product_tool, "FRAMEWORK", framework_repo)
 
     assert create_product_tool.main(args(product)) == 2
-    assert not (product / "qf.yaml").exists()
+    assert not (product / "quality_framework_config.yaml").exists()
     err = capsys.readouterr().err
     assert "not the product's submodule" in err and "git clone" in err
 
@@ -226,17 +227,17 @@ def test_a_framework_not_at_a_release_is_refused(cloned, capsys):
 
     assert create_product_tool.main(args(cloned)) == 2
     assert not (cloned / ".git").exists()
-    assert not (cloned / "qf.yaml").exists()
+    assert not (cloned / "quality_framework_config.yaml").exists()
     assert "release tag" in capsys.readouterr().err
 
 
 def test_an_existing_configuration_is_never_replaced(product, capsys):
-    (product / "qf.yaml").write_text("mine\n")
+    (product / "quality_framework_config.yaml").write_text("mine\n")
 
     assert create_product_tool.main(args(product)) == 2
-    assert (product / "qf.yaml").read_text() == "mine\n"
+    assert (product / "quality_framework_config.yaml").read_text() == "mine\n"
     assert not (product / ".github").exists()
-    assert "qf.yaml" in capsys.readouterr().err
+    assert "quality_framework_config.yaml" in capsys.readouterr().err
 
 
 def test_no_existing_file_is_overwritten(product, capsys):
@@ -245,20 +246,20 @@ def test_no_existing_file_is_overwritten(product, capsys):
 
     assert create_product_tool.main(args(product)) == 2
     assert (product / ".github/CODEOWNERS").read_text() == "* @someone\n"
-    assert not (product / "qf.yaml").exists()
+    assert not (product / "quality_framework_config.yaml").exists()
     assert ".github/CODEOWNERS" in capsys.readouterr().err
 
 
 def test_an_invalid_person_value_changes_nothing(cloned, capsys):
     assert create_product_tool.main(args(cloned) + ["--reviewer-agent", "not a login"]) == 2
     assert not (cloned / ".git").exists()
-    assert not (cloned / "qf.yaml").exists()
+    assert not (cloned / "quality_framework_config.yaml").exists()
     assert "review" in capsys.readouterr().err
 
 
 def test_a_code_owner_must_be_a_person_or_team(product, capsys):
     assert create_product_tool.main(args(product) + ["--code-owner", "lead-ana"]) == 2
-    assert not (product / "qf.yaml").exists()
+    assert not (product / "quality_framework_config.yaml").exists()
     assert "lead-ana" in capsys.readouterr().err
 
 
@@ -290,7 +291,7 @@ def test_a_folder_of_another_account_is_refused_before_any_change(cloned, capsys
 
     assert create_product_tool.main(args(cloned)) == 2
     assert not (cloned / ".git").exists()
-    assert not (cloned / "qf.yaml").exists()
+    assert not (cloned / "quality_framework_config.yaml").exists()
     err = capsys.readouterr().err
     assert f"git config --global --add safe.directory {cloned.resolve()}" in err
 

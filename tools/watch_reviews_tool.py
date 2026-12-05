@@ -12,9 +12,12 @@ command that starts each session is the person's choice, in
 QF_COMMAND_TO_START_DESCRIBE_TESTS_SESSION,
 QF_COMMAND_TO_START_DESCRIBE_DESIGN_SESSION and
 QF_COMMAND_TO_START_EXPECT_CASES_SESSION, else
-QF_COMMAND_TO_START_REVIEW_SESSIONS, {prompt} standing for the prompt
-(tools/start_session_tool.py) — out of the author's reach, with the keys its
-LLMs read. The reviewer may read, use the host and write its record only; its
+QF_COMMAND_TO_START_REVIEW_SESSIONS, {prompt} standing for the prompt and
+{model} for the task's model (tools/start_session_tool.py) — out of the
+author's reach, with the keys its LLMs read. The models come from the
+product's llm_models_config.yaml as merged on the default branch, read once
+when the watcher starts: a branch cannot choose the reviewer's model. The reviewer may read, use
+the host and write its record only; its
 command gives it these rights, no more (QUICKSTART step 8). The session runs
 in a copy of the pull request's head of its own, a git worktree the watcher makes at
 .qf/reviews/<n>-<sha>/, never in the author's folder, where the author and the
@@ -39,12 +42,20 @@ Before each review it describes, for the person's review, the tests a person
 would review (agent/describe_tests_prompt.md), tells the changed designs as
 stories (agent/describe_design_prompt.md) and, with the results, lists the
 cases expected of each criterion of the requirements they prove, from those
-criteria and the glossary alone (agent/expect_cases_prompt.md) — each in a
-session that sees those files only, in a temporary folder outside the product,
-without the token; the results go to .qf/reviews/<n>-<sha>.tests.yaml,
+criteria and the glossary alone (agent/expect_cases_prompt.md) — each in
+sessions that see those files only, in a temporary folder outside the product,
+without the token, in small portions (5 test files, 2 designs, 10
+requirements a session) with a checklist the watcher makes of every test,
+design and criterion, asked once more, told why, when an answer is refused or
+leaves one out (D5 A); the results go to .qf/reviews/<n>-<sha>.tests.yaml,
 .stories.yaml and .expected.yaml, also copied into the reviewer's copy, where
-its rights reach them (FB-84), and the reviewer copies them into its record
-unchanged, adding to each expected case the test that checks it. A test file,
+its rights reach them (FB-84). The expected cases are numbered there too
+(.cases.yaml), each with the test the last approval found when that test's
+file is unchanged since; the reviewer gives the test of the rest, and
+post_review_tool --described puts the lists into its record, so it never
+copies them (P2 B). Before the session the watcher checks the reviewer's
+preconditions once — the token's account is one of review.agents and
+read_config is ok — and tells the session to skip them (E2). A test file,
 or a design, described before with the same content and the same instructions
 is not described again: its description is kept by its content in
 .qf/reviews/described/, so a round describes only what changed (FB-88); so
@@ -55,12 +66,16 @@ A head after one the reviewer agent reviewed is reviewed from that review:
 the prompt names that head and the files changed since, and the reviewer
 reads those, what they touch and the fixes of the open findings (FB-90). An
 approval carries over to the new head, posted by the watcher with one line
-saying so, when since the approved head only the framework pin or the
-feedback log changed and the pull request changes neither (FB-89).
+saying so, when every file changed since the approved head is the
+framework's feedback log, the framework pin the pull request does not change,
+or a file now as it is on the default branch, brought by merging it (FB-89,
+D1 A) — also when a new release changed the reviewer's method (D2 A). When an
+approval exists but cannot carry over, the watcher's line names the files
+that stopped it, and so does the first line of the review's log (D4 A).
 
 Every event is one line with the time, and so is every change of a pull
 request's state, naming who acts next: waits for CI, gates red (the author
-fixes them), waits for a review by the people of qf.yaml review.people with
+fixes them), waits for a review by the people of quality_framework_config.yaml review.people with
 the address where they act — opened in the browser of this computer, once per
 head, so the person never copies a link (FB-68) — ready to merge — and a warning when a head
 has no crossing sign after 10 minutes, since CI may not run at all.
@@ -124,9 +139,11 @@ from tools.render_page_tool import open_page  # noqa: E402
 from tools.start_session_tool import (  # noqa: E402
     SessionError,
     command_for,
+    default_ref,
     labelled,
     person_env_file,
     read_env,
+    read_llm_models,
     record_cost,
 )
 
@@ -147,6 +164,7 @@ STOP_GRACE = 5 * 60  # seconds a running session may still take once a stop sign
 LOOK = 10  # seconds between looks at a running session, for a stop signal
 SHOWN = 40  # files named in the reviewer's prompt; the rest counted
 LIMITED = re.compile(r"hit your (?:\w+ )?limit|usage limit", re.IGNORECASE)
+PORTION = {"tests": 5, "stories": 2, "expected": 10}  # files, designs, requirements per session
 DESCRIBERS = {  # what is described -> the session that describes it
     "tests": "describe_tests",
     "stories": "describe_design",
@@ -234,9 +252,18 @@ def _prompt(
     since: tuple[str, str, list[str]] | None = None,
     files: tuple[str, ...] = (),
     head: str = "",
+    login: str = "",
 ) -> str:
     framework = config.framework_dir.resolve().as_posix()
     described = described or {}
+    checked = (  # E2: the chores done once by the watcher, not by every session
+        f" The watcher checked the preconditions for you: gh acts as {login}, one of "
+        f"review.agents; the token reads {repo} and its CI; the crossing sign says every gate "
+        "but the reviews passed on this head; read_config is ok on the product. Skip the "
+        "runbook's Preconditions and the method's Wait for green."
+        if login
+        else ""
+    )
     here = (
         f" You are in a copy of the pull request's head the watcher made, {copy}: review "
         "there and make no copy of your own; write your record under .qf/reviews/ of this "
@@ -244,26 +271,34 @@ def _prompt(
         if copy is not None
         else ""
     )
+    prefix = described.get("prefix", "")
     tests = (
-        f" The tests a person would review are described already, in {described['tests']}: if "
-        "your record needs tests, put that list under `tests` as it is; never describe a test "
-        "yourself."
+        f" The tests a person would review are described already, in {described['tests']}: "
+        "never describe a test yourself, and do not copy them into your record."
         if "tests" in described
         else ""
     )
     stories = (
-        f" The changed designs are told as stories already, in {described['stories']}: if your "
-        "record needs stories, put that list under `stories` as it is; never write or change a "
-        "story yourself. For each gap you approve, write under `gaps` what the build does there "
-        "now, the lines that decide it and what follows for the user."
+        f" The changed designs are told as stories already, in {described['stories']}: never "
+        "write or change a story, and do not copy them into your record. For each gap you "
+        "approve, write under `gaps` what the build does there now, the lines that decide it "
+        "and what follows for the user."
         if "stories" in described
         else ""
     )
     expected = (
-        f" The cases expected of the criteria are listed already, in {described['expected']}: "
-        "put that list under `expected` as it is, adding to each case `test`, the test that "
-        "checks it (<file>::<test>) or `missing`; never add, drop or change a case yourself."
-        if "expected" in described
+        f" The cases expected of the criteria are listed and numbered in {described['cases']}; "
+        "a case whose `test` is filled keeps the test an earlier approval found, its test file "
+        "unchanged since. Under `cases` in your record give, for each case whose `test` is "
+        "empty, its id and the test that checks it (`E7: <file>::<test>`) or `missing`, and "
+        "the same for a filled one you hold wrong; never add, drop or change a case."
+        if "cases" in described
+        else ""
+    )
+    filling = (
+        f" Post with --described {prefix}: post_review_tool puts the described tests, the "
+        "stories and the expected cases with their tests into your record itself."
+        if prefix
         else ""
     )
     listed = (
@@ -288,7 +323,8 @@ def _prompt(
         )
     return (
         f"Follow {framework}/agent/run_reviewer_agent.md for pull request #{number} of {repo}."
-        f"{here}{reviewed}{listed}{tests}{stories}{expected}{later} You run unattended: "
+        f"{here}{checked}{reviewed}{listed}{tests}{stories}{expected}{filling}{later} "
+        "You run unattended: "
         "if you must stop or ask, do not wait for an answer — end "
         "with one line starting 'STOPPED:' saying why, and one starting 'DO:' saying what the "
         "person does."
@@ -346,6 +382,8 @@ class Watcher:
     stop_grace: int = STOP_GRACE
     look: int = LOOK
     requested: set = field(default_factory=set)  # heads retried at the approver_bot's request
+    main_ref: object = None  # () -> the default branch's ref, fetched (origin/main); None: none
+    login: object = None  # () -> the account the token acts as; None: the reviewer checks it
 
     def say(self, text: str) -> None:
         self.out(f"{datetime.now():%H:%M}  {text}")
@@ -421,8 +459,17 @@ class Watcher:
 
     def review(self, number: int, head: str) -> None:
         last = self._last_review(number, head)
-        if last is not None and self._carry_over(number, head, last):
-            return
+        blocked = ""
+        if last is not None:
+            carried, blocking = self._carry_over(number, head, last)
+            if carried:
+                return
+            if blocking:  # an approval that could not carry over: why, kept (D4 A)
+                blocked = (
+                    f"Full review although {last[0].commit[:7]} was approved: changed since, "
+                    f"not carried over: {_shown(blocking)}."
+                )
+                self.say(f"#{number} head {head[:7]}: {blocked}")
         self.say(f"#{number} head {head[:7]}: review started")
         log = LOGS / f"{number}-{head[:7]}.log"
         (self.config.root / LOGS).mkdir(parents=True, exist_ok=True)
@@ -446,13 +493,22 @@ class Watcher:
             self._halt(stop)
             return
         described = _hand_over(described, self.config.root, copy)
+        if "expected" in described:
+            described["cases"] = self._cases(number, head, copy, described["expected"])
+        if described:
+            described["prefix"] = (LOGS / f"{number}-{head[:7]}").as_posix()
+        login, failed = self._chores(number, head, copy, log)
+        if failed is not None:
+            _remove_copy(self.config.root, copy)
+            self._halt(failed)
+            return
         before = folder_state(copy)
         try:
             since = (last[0].commit[:7], last[0].state, last[1]) if last else None
-            output, timed_out = self._run(number, head, env, described, copy, since)
+            output, timed_out = self._run(number, head, env, described, copy, since, login)
         except OSError as err:
             output, timed_out = f"The agent could not be started: {err}", False
-        (self.config.root / log).write_text(output)
+        (self.config.root / log).write_text(f"{blocked}\n{output}" if blocked else output)
         self.reviews += 1
         _keep_records(copy, self.config.root / LOGS)
         changed = _changes(before, folder_state(copy))
@@ -502,30 +558,119 @@ class Watcher:
         changed = _changed_since(self.config.root, number, earlier[-1].commit, head)
         return None if changed is None else (earlier[-1], changed, pull)
 
-    def _carry_over(self, number: int, head: str, last: tuple) -> bool:
-        """The approval of the last head posted again on this one, when since then
-        only the framework pin or the feedback log changed and the pull request
-        changes neither: nothing the review reads changed (FB-89)."""
+    def _carry_over(self, number: int, head: str, last: tuple) -> tuple[bool, list[str]]:
+        """The approval of the last head posted again on this one when nothing the
+        review read changed since (FB-89, D1 A): every file changed since is the
+        framework feedback log, the framework pin the pull request does not change,
+        or a file now as it is on the default branch — brought by a merge of it,
+        reviewed there. A release that changes the reviewer's method does not stop
+        it (D2 A). Returns whether it carried over, and the files that stopped it
+        (none when the last decision was no approval)."""
         review, changed, pull = last
-        aside = {
-            self.config.relative(self.config.framework_dir).rstrip("/"),
-            self.config.relative(self.config.framework_feedback_file),
-        }
-        if review.state != "APPROVED" or set(changed) - aside or set(changed) & set(pull.files):
-            return False
+        if review.state != "APPROVED":
+            return False, []
+        pin = self.config.relative(self.config.framework_dir).rstrip("/")
+        feedback = self.config.relative(self.config.framework_feedback_file)
+        rest = [f for f in changed if f != feedback and not (f == pin and f not in pull.files)]
+        if rest:
+            ref = self.main_ref() if self.main_ref else None
+            merged = _as_on(self.config.root, head, rest, ref) if ref else set()
+            rest = [f for f in rest if f not in merged]
+        if rest:
+            return False, sorted(rest)
         note = (
             f"Carried over from {review.commit[:7]}: since then only "
-            f"{', '.join(sorted(changed)) or 'nothing'} changed, which this pull request does "
-            "not change, so nothing this review read changed."
+            f"{', '.join(sorted(changed)) or 'nothing'} changed — the framework's feedback "
+            "log, its pin, or files now as they are on the default branch — so nothing this "
+            "review read changed."
         )
         body = f"{note}\n\n{review.body}"
         try:
             (self.post or self._post_as_reviewer)(number, head, body)
         except (HostError, OSError) as err:
             self.say(f"#{number} head {head[:7]}: the approval could not be carried over ({err})")
-            return False
+            return False, []
         self.say(f"#{number} head {head[:7]}: approval of {review.commit[:7]} carried over")
-        return True
+        return True, []
+
+    def _chores(self, number: int, head: str, copy: Path, log: Path) -> tuple[str, Stop | None]:
+        """The reviewer's preconditions, checked once here instead of by every session
+        (E2): the account the token acts as is one of review.agents, and read_config
+        is ok on the product, as the runbook runs it. The token read the repository when
+        the watcher started, and the crossing sign that started this review read the
+        head's CI. Returns the account, empty when not checked here, or why it stops."""
+        if self.login is None:
+            return "", None
+        from agent.read_config_tool import read_config
+
+        try:
+            account = self.login()
+        except (HostError, OSError) as err:
+            return "", Stop(
+                number,
+                head,
+                f"The reviewer's token could not be checked: {err}",
+                "Check the token (QUICKSTART step 3, item 5), then type R and Enter.",
+                log.as_posix(),
+            )
+        if account not in self.config.review_agents:
+            return "", Stop(
+                number,
+                head,
+                f"The token acts as {account or 'nobody'}, not as one of review.agents "
+                f"({', '.join(self.config.review_agents)}).",
+                "Start the watcher with the reviewer agent's token (QUICKSTART step 9).",
+                log.as_posix(),
+            )
+        _, problems = read_config(self.config.root)
+        if problems:
+            return "", Stop(
+                number,
+                head,
+                "The product's configuration is not valid (read_config): "
+                + "; ".join(f"{p.rule}: {p.message}" for p in problems[:3]),
+                "Fix what read_config reports, then type R and Enter to review this head again.",
+                log.as_posix(),
+            )
+        return account, None
+
+    def _cases(self, number: int, head: str, copy: Path, expected: str) -> str:
+        """The expected cases numbered (E1, E2 …), each with the test the last approval
+        found when that test's file is unchanged since (P2 B): the reviewer gives the
+        rest. Written in the copy, kept beside the other described files."""
+        import yaml
+
+        from tools.classify_pull_request_tool import review_record
+
+        cases = yaml.safe_load((copy / expected).read_text()) or []
+        pull = self.host.pull_request(self.repo, number)
+        agents = set(self.config.review_agents)
+        approved = [
+            r
+            for r in (pull.reviews if pull else ())
+            if r.author in agents and r.state == "APPROVED" and r.commit != head
+        ]
+        found: dict[tuple, str] = {}
+        if approved:
+            record, _ = review_record(approved[-1].body, pull.notes, approved[-1].author)
+            changed = _changed_since(self.config.root, number, approved[-1].commit, head)
+            for e in (record or {}).get("expected") or []:
+                test = str(e.get("test") or "")
+                if changed is not None and test != "missing" and test.split("::")[0] not in changed:
+                    found[(e.get("requirement"), e.get("criterion"), e.get("case"))] = test
+        numbered = [
+            {
+                "id": f"E{i}",
+                **case,
+                "test": found.get((case["requirement"], case["criterion"], case["case"])),
+            }
+            for i, case in enumerate(cases, 1)
+        ]
+        name = LOGS / f"{number}-{head[:7]}.cases.yaml"
+        text = yaml.safe_dump(numbered, sort_keys=False, allow_unicode=True)
+        (copy / name).write_text(text)
+        (self.config.root / name).write_text(text)
+        return name.as_posix()
 
     def _withdraw(self, number: int, head: str, changed: str) -> str:
         """The approval the session posted on this head withdrawn, by a later review
@@ -663,13 +808,17 @@ class Watcher:
             )
         if criteria is not None:
             criteria = [r for r in criteria if r["requirement"] not in known]
-        if files or criteria:
-            entries, stop = self._session_of(number, head, env, tree, config, what, files, criteria)
+        (self.config.root / log).write_text(
+            f"Described before: {', '.join(known)}\n" if known else ""
+        )
+        entries = []
+        for part_files, part_criteria in _portions(what, files, criteria, units):
+            got, stop = self._session_of(
+                number, head, env, tree, config, what, part_files, part_criteria
+            )
             if stop is not None:
                 return "", stop
-        else:
-            entries = []
-            (self.config.root / log).write_text(f"Described before: {', '.join(known)}\n")
+            entries += got
         if units:
             kept_dir.mkdir(parents=True, exist_ok=True)
             for u in units:
@@ -688,61 +837,78 @@ class Watcher:
     def _session_of(
         self, number, head, env, tree, config, what, files, criteria
     ) -> tuple[list, Stop | None]:
-        """The describe session itself, its answer checked; or why it failed."""
+        """One describe session on a portion, its answer checked against a checklist
+        the watcher makes (each test, design or criterion); asked once more, told
+        why, when the answer is refused (D5 A). Its entries, or why it failed."""
         import shutil as _shutil
         import tempfile
 
         import yaml
 
-        alone = Path(tempfile.mkdtemp(prefix="qf-describe-"))  # outside the product
         log = LOGS / f"{number}-{head[:7]}.{what}.log"
-        try:
-            for name in files:
-                target = alone / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                _shutil.copyfile(tree / name, target)
-            if criteria is not None:
-                (alone / "criteria.yaml").write_text(
-                    yaml.safe_dump(criteria, sort_keys=False, allow_unicode=True)
+        wanted = _checklist(what, tree, files, criteria)
+        refused = ""
+        for attempt in (1, 2):
+            alone = Path(tempfile.mkdtemp(prefix="qf-describe-"))  # outside the product
+            try:
+                names = list(files)
+                for name in names:
+                    target = alone / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    _shutil.copyfile(tree / name, target)
+                if criteria is not None:
+                    (alone / "criteria.yaml").write_text(
+                        yaml.safe_dump(criteria, sort_keys=False, allow_unicode=True)
+                    )
+                    names = ["criteria.yaml", *names]
+                describe = self.describe
+                if isinstance(describe, dict):
+                    describe = describe[DESCRIBERS[what]]
+                prompt = _describe_prompt(self.config, names, what) + _listed(what, wanted)
+                if refused:
+                    prompt += (
+                        f"\n\nYour first answer was refused: {refused} Answer again, the "
+                        "whole list, every item of the checklist."
+                    )
+                output, timed_out = self._session(
+                    describe(prompt), alone, env, number, head, DESCRIBERS[what]
                 )
-                files = ["criteria.yaml", *files]
-            describe = self.describe
-            if isinstance(describe, dict):
-                describe = describe[DESCRIBERS[what]]
-            output, timed_out = self._session(
-                describe(_describe_prompt(self.config, files, what)),
-                alone,
-                env,
-                number,
-                head,
-                DESCRIBERS[what],
-            )
-        finally:
-            _shutil.rmtree(alone, ignore_errors=True)
-        (self.config.root / log).write_text(output)
-        if what == "tests":
-            entries, why = _descriptions(output, files)
-        elif what == "stories":
-            entries, why = _stories(output, config, files)
-        else:
-            entries, why = _expected(output, criteria)
-        limited = next((line for line in output.splitlines() if LIMITED.search(line)), None)
-        if entries is None and limited and not timed_out:
-            return [], _limit_stop(number, head, limited.strip(), log.as_posix())
-        if timed_out or entries is None:
-            failed = {
-                "tests": "The tests could not be described: ",
-                "stories": "The designs could not be told as stories: ",
-                "expected": "The expected cases could not be listed: ",
-            }[what]
-            return [], Stop(
-                number,
-                head,
-                failed + ("the session ran out of time." if timed_out else why),
-                "Read the log, then type R and Enter to review this head again.",
-                log.as_posix(),
-            )
-        return entries, None
+            finally:
+                _shutil.rmtree(alone, ignore_errors=True)
+            with (self.config.root / log).open("a") as kept:
+                kept.write(output if output.endswith("\n") else output + "\n")
+            if what == "tests":
+                entries, why = _descriptions(output, names)
+            elif what == "stories":
+                entries, why = _stories(output, config, names)
+            else:
+                entries, why = _expected(output, criteria)
+            left = _left_out(what, wanted, entries) if entries is not None else []
+            if left and attempt == 1:
+                entries, why = None, f"it leaves out {', '.join(left[:10])}."
+            elif left:  # asked twice: kept, and what it still leaves out said in the log
+                with (self.config.root / log).open("a") as kept:
+                    kept.write(f"Left out after asking twice: {', '.join(left)}\n")
+            limited = next((line for line in output.splitlines() if LIMITED.search(line)), None)
+            if entries is None and limited and not timed_out:
+                return [], _limit_stop(number, head, limited.strip(), log.as_posix())
+            if entries is not None:
+                return entries, None
+            if timed_out:
+                break
+            refused = why
+        failed = {
+            "tests": "The tests could not be described: ",
+            "stories": "The designs could not be told as stories: ",
+            "expected": "The expected cases could not be listed: ",
+        }[what]
+        return [], Stop(
+            number,
+            head,
+            failed + ("the session ran out of time." if timed_out else why),
+            "Read the log, then type R and Enter to review this head again.",
+            log.as_posix(),
+        )
 
     def _run(
         self,
@@ -752,12 +918,13 @@ class Watcher:
         described: dict[str, str] | None = None,
         copy: Path | None = None,
         since: tuple[str, str, list[str]] | None = None,
+        login: str = "",
     ) -> tuple[str, bool]:
         """The review session's output, and whether it ran out of time; the session
         runs in the head's copy."""
         pull = self.host.pull_request(self.repo, number)
         files = tuple(pull.files) if pull is not None else ()
-        prompt = _prompt(self.config, self.repo, number, described, copy, since, files, head)
+        prompt = _prompt(self.config, self.repo, number, described, copy, since, files, head, login)
         argv = self.command(prompt)
         return self._session(argv, copy or self.config.root, env, number, head)
 
@@ -1171,6 +1338,80 @@ def _units(
     return {r["requirement"]: list(files) for r in criteria or ()}, "requirement"
 
 
+def _portions(what: str, files: list[str], criteria: list[dict] | None, units: dict):
+    """The work cut into the small portions one describe session takes (D5 A):
+    test files, designs with their files, or requirements with the glossary."""
+    size = PORTION[what]
+    if what == "expected":
+        criteria = criteria or []
+        for i in range(0, len(criteria), size):
+            yield list(files), criteria[i : i + size]
+        return
+    if what == "stories":
+        groups: dict[str, list[str]] = {}
+        for f in files:
+            groups.setdefault(Path(f).name.split(".")[0], []).append(f)
+        designs = list(groups)
+        for i in range(0, len(designs), size):
+            yield [f for d in designs[i : i + size] for f in groups[d]], None
+        return
+    for i in range(0, len(files), size):
+        yield files[i : i + size], None
+
+
+def _checklist(what: str, tree: Path, files: list[str], criteria) -> list[str]:
+    """What the answer must hold, one item each: every test of a Python test file
+    (file :: test), every design, every criterion (REQ criterion n)."""
+    import ast
+
+    if what == "expected":
+        return [
+            f"{r['requirement']} criterion {c['criterion']}"
+            for r in criteria or ()
+            for c in r["criteria"]
+        ]
+    if what == "stories":
+        return list(dict.fromkeys(Path(f).name.split(".")[0] for f in files))
+    found = []
+    for name in files:
+        if not name.endswith(".py"):
+            continue
+        try:
+            module = ast.parse((tree / name).read_text())
+        except (SyntaxError, UnicodeDecodeError, OSError):
+            continue
+        found += [
+            f"{name} :: {n.name}"
+            for n in ast.walk(module)
+            if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name.startswith("test")
+        ]
+    return found
+
+
+def _listed(what: str, wanted: list[str]) -> str:
+    """The checklist, as the prompt's last section."""
+    if not wanted:
+        return ""
+    head = {
+        "tests": f"Describe exactly these {len(wanted)} tests, one entry each, none left out:",
+        "stories": "Tell at least one story of each of these designs, none left out:",
+        "expected": "List at least one case for each of these criteria, none left out:",
+    }[what]
+    return "\n\n## Your checklist\n\n" + head + "\n" + "\n".join(f"- {w}" for w in wanted) + "\n"
+
+
+def _left_out(what: str, wanted: list[str], entries: list[dict]) -> list[str]:
+    """The checklist's items the answer does not hold."""
+    if what == "expected":
+        have = {f"{e['requirement']} criterion {e['criterion']}" for e in entries}
+    elif what == "stories":
+        have = {e["design"] for e in entries}
+    else:  # a test named with its class or its parameters counts by its own name
+        own = re.compile(r"::|\.")
+        have = {f"{e['file']} :: {own.split(str(e['test']).split('[')[0])[-1]}" for e in entries}
+    return [w for w in wanted if w not in have]
+
+
 def _key(instructions: str, tree: Path, names: list[str], criteria: dict | None = None) -> str:
     """A description's key: the instructions, each file's path and content, and for
     the expected cases the requirement's statement and criteria."""
@@ -1182,6 +1423,44 @@ def _key(instructions: str, tree: Path, names: list[str], criteria: dict | None 
     if criteria is not None:
         digest.update(b"\0" + json.dumps(criteria, sort_keys=True).encode())
     return digest.hexdigest()
+
+
+def _login(token: str) -> str:
+    """The account the token acts as, from the host."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    from tools.read_host_tool import API
+
+    api = os.environ.get("GITHUB_API_URL", API)
+    request = urllib.request.Request(
+        f"{api}/user",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            return str(json.load(answer).get("login") or "")
+    except urllib.error.HTTPError as err:
+        raise HostError(f"GitHub answered {err.code} for the token's account") from err
+
+
+def _as_on(root: Path, head: str, files: list[str], ref: str) -> set[str]:
+    """The files whose content at head is the same as on ref (both absent counts):
+    brought by a merge of the default branch."""
+    same = set()
+    for name in files:
+        here, there = (
+            subprocess.run(
+                ["git", "-C", str(root), "rev-parse", "-q", "--verify", f"{commit}:{name}"],
+                capture_output=True,
+                text=True,
+            )
+            for commit in (head, ref)
+        )
+        if here.stdout.strip() == there.stdout.strip():
+            same.add(name)
+    return same
 
 
 def _changed_since(root: Path, number: int, before: str, head: str) -> list[str] | None:
@@ -1261,15 +1540,18 @@ def main(argv: list[str] | None = None) -> int:
         config = read_product_config(args.root)
         repo = repository(config.root)
         host = read_host()
-        host.default_branch(repo)  # the token reads the repository
+        branch = host.default_branch(repo)  # the token reads the repository
     except (ConfigError, HostError) as err:
         print(err, file=sys.stderr)
         return 2
     settings = read_env(person_env_file())
     try:
         where = str(person_env_file())
-        command = command_for("reviewer", settings, where)
-        describe = {name: command_for(name, settings, where) for name in DESCRIBERS.values()}
+        models = read_llm_models(config.root, default_ref(config.root, branch))  # merged only
+        command = command_for("reviewer", settings, where, models)
+        describe = {
+            name: command_for(name, settings, where, models) for name in DESCRIBERS.values()
+        }
     except SessionError as err:
         print(f"{err} (QUICKSTART step 8).", file=sys.stderr)
         return 2
@@ -1278,6 +1560,8 @@ def main(argv: list[str] | None = None) -> int:
         config,
         host,
         repo,
+        main_ref=lambda: default_ref(config.root, branch),
+        login=lambda: _login(os.environ[HOST_TOKEN]),
         command=command,
         describe=describe,
         settings=settings,

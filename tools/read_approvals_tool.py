@@ -1,7 +1,8 @@
 """Read checkpoint decisions: which files an approval covers, and whether it counts.
 
 The person decides on the code host (v4.0.0): the work of checkpoint <n> travels
-in a pull request from branch checkpoint/<n>, qf.yaml review.architect approves
+in a pull request from branch checkpoint/<n>, quality_framework_config.yaml review.architect
+approves
 its head, and the agent merges it with a merge commit (record_checkpoint_tool).
 That merge commit is the record — GitHub's "Merge pull request #<number> from
 <owner>/checkpoint/<n>", its second parent the approved head — so a decision is

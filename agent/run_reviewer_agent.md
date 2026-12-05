@@ -30,6 +30,10 @@ your session was given.
 
 ## 1. Preconditions
 
+When the watcher's prompt says it checked the preconditions, skip this
+section: it checked the account, the repository, CI and read_config once,
+before starting you.
+
 The session holds the reviewer agent's token twice: in `QF_HOST_TOKEN`, for
 the framework's tools, and in `GH_TOKEN`, so `gh` acts as the reviewer agent.
 The watcher gives it both. Run every `gh` command as written, with no
@@ -37,7 +41,7 @@ variable in front: your command line allows exactly these forms (QUICKSTART
 step 8).
 
 Check that `gh` acts as the reviewer agent: `gh api user -q .login` prints
-one of `review.agents` in the product's `qf.yaml`. If it prints another
+one of `review.agents` in the product's `quality_framework_config.yaml`. If it prints another
 account, or nothing, stop — never review with a developer's token, and never
 read the token's file yourself: the person starts this session with the
 reviewer agent's token in both variables, as the watcher does (QUICKSTART
@@ -99,7 +103,9 @@ it changes code.
   changed design told as stories. Run
   `python <framework>/tools/classify_pull_request_tool.py --root .qf/reviews/<n> --pull-request <n> --record <your record> --base origin/<default branch>`.
   When the watcher started you, the stories are told already, in the file its
-  prompt names: put that list under `stories` as it is. Started by hand, tell
+  prompt names: read them, and leave them out of your record — post_review_tool
+  puts them in (`--described`). Started by hand, put the list under `stories`
+  as it is; tell
   them in a fresh session that sees the design files only
   (`<framework>/agent/describe_design_prompt.md`). Never write or change a
   story yourself. Read every step marked `gap`: when a requirement asks for
@@ -116,14 +122,21 @@ it changes code.
 - `tests` — when the pull request brings the results (`proves` is not
   empty): the tests under `tests` of the classification, described. When the
   watcher started you, they are described already, in the file its prompt
-  names: put that list under `tests` as it is. Started by hand, describe them
+  names: read them, and leave them out of your record — post_review_tool puts
+  them in (`--described`). Started by hand, put the list under `tests` as it
+  is; describe them
   in a fresh session that sees the tests only
   (`<framework>/agent/describe_tests_prompt.md`). Never write or change the
   descriptions yourself: you have read the requirements.
 - `expected` — when the pull request brings the results (`proves` is not
   empty): the cases expected of each criterion of those requirements. When
-  the watcher started you, they are listed already, in the file its prompt
-  names: put that list under `expected` as it is. Started by hand, list them
+  the watcher started you, they are listed and numbered already, in the
+  `.cases.yaml` its prompt names, a case's `test` filled where your last
+  approval found it and its test file is unchanged since: write in your record
+  only `cases`, mapping the id of each case whose `test` is empty — and of a
+  filled one you hold wrong — to its test (`E7: <file>::<test>` or
+  `E7: missing`); post_review_tool builds `expected` from them
+  (`--described`). Started by hand, list them
   in a fresh session that sees only those requirements' criteria and the
   glossary (`<framework>/agent/expect_cases_prompt.md`). Never add, drop or
   change a case. Give each case `test`: the test that checks it, as
@@ -136,7 +149,12 @@ it changes code.
 
 Post with
 
-`python <framework>/tools/post_review_tool.py --root <product> --pull-request <n> --head <sha> --decision approve|request_changes [--failing <item>...] [--findings <file>] [--record <file>]`
+`python <framework>/tools/post_review_tool.py --root <product> --pull-request <n> --head <sha> --decision approve|request_changes [--failing <item>...] [--findings <file>] [--record <file>] [--described <prefix>]`
+
+with `--described` as the watcher's prompt names it (`.qf/reviews/<n>-<sha7>`)
+when it started you: the tool adds the described tests, the stories and the
+expected cases with their tests to your record, and posts nothing while a case
+has no test.
 
 which writes the items in their fixed form and the record as a
 ` ```yaml review ` block, on the head you reviewed: `--head` is the full SHA

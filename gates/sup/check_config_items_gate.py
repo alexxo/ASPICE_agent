@@ -1,7 +1,7 @@
 """check_config_items_gate — SUP.8 BP1: every configuration item under version control.
 
-The configuration items are qf.yaml and every path it declares — the framework
-pin included — plus the product's own (qf.yaml config_items); the release
+The configuration items are quality_framework_config.yaml and every path it declares — the framework
+pin included — plus the product's own (quality_framework_config.yaml config_items); the release
 records are the baselines, not items (decision 4 of the configuration
 management stage). Each item exists (MISSING_CONFIG_ITEM; an empty folder is
 missing, git cannot hold it) and is tracked by git:
@@ -55,7 +55,7 @@ def check(config: ProductConfig) -> list[Finding]:
                     item,
                     None,
                     f"Configuration item {item} does not exist; create it, or remove it from "
-                    "qf.yaml if it is the product's own.",
+                    "quality_framework_config.yaml if it is the product's own.",
                 )
             )
             continue

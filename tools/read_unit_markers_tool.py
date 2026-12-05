@@ -1,6 +1,6 @@
 """Find the unit and requirement markers in a product's code and tests.
 
-Under qf.yaml paths.code_dir, a file matching the plan's unit suite test_files
+Under quality_framework_config.yaml paths.code_dir, a file matching the plan's unit suite test_files
 is a test and one matching the stack's code_files (and not test_files) is code
 (decision 14). Each
 names the unit it implements or verifies as @unit[<unit-id>], and code may name

@@ -20,7 +20,7 @@ them while working; the gates run them again on every CI run.
 
 ## Inputs
 
-- The **tech stack** in *qf.yaml paths.stack_file* — the *lint*, *format* and
+- The **tech stack** in *quality_framework_config.yaml paths.stack_file* — the *lint*, *format* and
   *static_analysis* rows with their *run*, *tool*, *version* and
   *version_command*, and the *test_runner* rows.
 - The **verification plan** — the unit section's *suites* with their *run*,

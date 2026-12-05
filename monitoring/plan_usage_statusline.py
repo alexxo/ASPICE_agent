@@ -8,7 +8,7 @@ as two gauges, `qf_plan_used_percent` and `qf_plan_resets_at`, one series per
 window (COST_MONITORING_COMMON_STACK.md, *Your plan's allowance*). The
 allowance is the account's, so one tab that runs this counts every session.
 
-In a product's folder (one holding qf.yaml) it also keeps this session's cost
+In a product's folder (one holding quality_framework_config.yaml) it also keeps this session's cost
 in the cost ledger as the orchestrator's row: one row per session, its cost the
 running total, written when it changes, in the folder QF_COSTS_DIR names in the
 product's .env, ~/.aspice_agent_secrets/.env or the environment
@@ -110,9 +110,11 @@ def send(found: dict) -> None:
 
 
 def product_of(data: dict) -> Path | None:
-    """The product the session works in: the folder holding qf.yaml, from its own up."""
+    """The product the session works in: the folder holding
+    quality_framework_config.yaml, from its own up."""
     here = Path((data.get("workspace") or {}).get("current_dir") or data.get("cwd") or ".")
-    return next((p for p in (here, *here.parents) if (p / "qf.yaml").is_file()), None)
+    marker = "quality_framework_config.yaml"
+    return next((p for p in (here, *here.parents) if (p / marker).is_file()), None)
 
 
 def record(data: dict) -> str | None:

@@ -10,7 +10,7 @@ scripted in `tests/journey/plugin_outputs/`.
 
 | Path | What it is |
 |---|---|
-| `qf.yaml` | Framework configuration: paths, slots, who reviews and decides |
+| `quality_framework_config.yaml` | Framework configuration: paths, slots, who reviews and decides |
 | `docs/wishes.md` | The customer's wishes, W-01 … W-03 |
 | `docs/diagrams/` | Archify specs (architecture, sequence), their pictures (stand-ins, to keep the example small) and the invariants file |
 | `docs/glossary.md` | The domain terms |

@@ -28,7 +28,7 @@ from tools.read_approvals_tool import subject_files
 from tools.read_host_tool import FileHost
 from tools.read_product_config_tool import read_product_config
 
-ARCHITECT = PERSON  # qf.yaml review.architect of the built product
+ARCHITECT = PERSON  # quality_framework_config.yaml review.architect of the built product
 
 
 def test_requirements_subject_is_the_requirements_their_page_and_their_diagrams(product):

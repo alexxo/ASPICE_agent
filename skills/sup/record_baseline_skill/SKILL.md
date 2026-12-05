@@ -23,7 +23,7 @@ configuration management stage).
 
 ## Inputs
 
-- **qf.yaml** — every path (each one is a configuration item, with qf.yaml
+- **quality_framework_config.yaml** — every path (each one is a configuration item, with quality_framework_config.yaml
   itself), *config_items* (the product's own) and *releases_dir*.
 - **The commits since the last release tag**, for the version and the list of
   changed items; *tools/write_release_tool.py* works out both.

@@ -5,8 +5,10 @@ folder, instead of starting their agent by hand:
 
     python tools/run_orchestrator_session_tool.py [--root PRODUCT]
 
-It runs the command the product's .env names, with {prompt} where the prompt
-goes (QF_COMMAND_TO_START_ORCHESTRATOR_SESSION, e.g. `claude {prompt}`): the
+It runs the command the product's .env names, with {model} where the model
+goes, filled from the product's llm_models_config.yaml, and {prompt} where the
+prompt goes (QF_COMMAND_TO_START_ORCHESTRATOR_SESSION, e.g.
+`claude --model {model} {prompt}`): the
 session is asked to follow agent/run_aspice_agent.md, which reads its feature
 document first. Every session in a long conversation reads all of it again on
 every turn, so a session that lives across many pull requests costs more and
@@ -68,7 +70,14 @@ if __package__ in (None, ""):  # run as a script: make the framework's packages 
 
 from tools.emit_findings_tool import Finding  # noqa: E402
 from tools.read_product_config_tool import ConfigError, read_product_config  # noqa: E402
-from tools.start_session_tool import AUTHOR_ENV, SessionError, _product, read_env  # noqa: E402
+from tools.start_session_tool import (  # noqa: E402
+    AUTHOR_ENV,
+    SessionError,
+    _product,
+    filled,
+    read_env,
+    read_llm_models,
+)
 
 __all__ = ["MARKER", "SETTING", "STARTED", "request_done", "request_restart", "run"]
 
@@ -157,18 +166,22 @@ def request_done(root: Path, done: str) -> list[Finding]:
     return []
 
 
-def orchestrator_command(values: dict[str, str]) -> Callable[[str], list[str]]:
-    """The session's command from the product's .env, as prompt -> argv."""
+def orchestrator_command(
+    values: dict[str, str], models: dict[str, str] | None = None
+) -> Callable[[str], list[str]]:
+    """The session's command from the product's .env, as prompt -> argv, its {model}
+    filled from the product's llm_models_config.yaml."""
     template = values.get(SETTING)
     if not template:
         raise SessionError(
             f"No command starts the orchestrator session: set {SETTING} in the product's "
-            f"{AUTHOR_ENV}, the agent's command line with {{prompt}} where the prompt goes, "
-            "e.g. 'claude {prompt}'."
+            f"{AUTHOR_ENV}, the agent's command line with {{model}} where the model goes and "
+            "{prompt} where the prompt goes, e.g. 'claude --model {model} {prompt}'."
         )
     parts = shlex.split(template)
     if not any("{prompt}" in part for part in parts):
         raise SessionError(f"The command in {SETTING} has no {{prompt}}.")
+    parts = filled(parts, "orchestrator", models, f"the product's {AUTHOR_ENV}", SETTING)
     return lambda prompt: [part.replace("{prompt}", prompt) for part in parts]
 
 
@@ -251,7 +264,7 @@ def run(
     """Run orchestrator sessions until the person ends one or chooses to stay, or a
     stop signal comes."""
     config = read_product_config(root)
-    command = orchestrator_command(read_env(config.root / AUTHOR_ENV))
+    command = orchestrator_command(read_env(config.root / AUTHOR_ENV), read_llm_models(config.root))
     framework = config.framework_dir.relative_to(config.root).as_posix()
     prompt = f"Follow {framework}/agent/run_aspice_agent.md."
     session_env = product_env(dict(os.environ if env is None else env), config.root)

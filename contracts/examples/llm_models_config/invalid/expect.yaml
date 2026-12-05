@@ -1,0 +1,2 @@
+task-missing.yaml: {path: "models", keyword: required}
+space-in-model.yaml: {path: "models/coder", keyword: pattern}

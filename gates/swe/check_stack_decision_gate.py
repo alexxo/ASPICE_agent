@@ -1,12 +1,12 @@
 """check_stack_decision_gate — SWE.2: the tech stack is pinned, complete and decided.
 
-The stack file (qf.yaml paths.stack_file) follows stack.v2 with every version
+The stack file (quality_framework_config.yaml paths.stack_file) follows stack.v2 with every version
 exact, and the decision record it names exists. Every area of AREAS (decision
 10 of the architecture stage) has a row: a tool, or not needed with its reason
 (MISSING_STACK_AREA, MISSING_REASON) — except the areas the product cannot do
 without, which need a tool. The areas
 the framework gives name what the framework uses: the host's tools, and the
-qf.yaml slot of the diagram and requirements plugins (GIVEN_AREA_MISMATCH).
+quality_framework_config.yaml slot of the diagram and requirements plugins (GIVEN_AREA_MISMATCH).
 
     python gates/swe/check_stack_decision_gate.py [--root PRODUCT]
 """
