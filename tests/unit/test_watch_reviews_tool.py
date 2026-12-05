@@ -1192,7 +1192,6 @@ def test_cases_keep_the_test_the_last_approval_found(pulled):
     """P2 B: an expected case whose test file is unchanged since the approval keeps
     its test; the reviewer gives only the rest."""
     import yaml
-
     from product_builder import SOFTWARE_TEST
 
     from tools.post_review_tool import render
@@ -1225,9 +1224,7 @@ def test_cases_keep_the_test_the_last_approval_found(pulled):
 
     w.command = review
     w.once()
-    numbered = yaml.safe_load(
-        (w.config.root / f".qf/reviews/7-{new[:7]}.cases.yaml").read_text()
-    )
+    numbered = yaml.safe_load((w.config.root / f".qf/reviews/7-{new[:7]}.cases.yaml").read_text())
     assert [c["id"] for c in numbered] == [f"E{i}" for i in range(1, len(cases) + 1)]
     assert numbered[0]["test"] == found
     assert all(c["test"] is None for c in numbered[1:])  # missing is asked again

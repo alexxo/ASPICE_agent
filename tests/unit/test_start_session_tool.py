@@ -125,7 +125,6 @@ def test_the_models_file_is_read_as_merged_on_a_branch(tmp_path):
     import subprocess
 
     import yaml
-
     from product_builder import commit_all
 
     from tools.start_session_tool import read_llm_models
