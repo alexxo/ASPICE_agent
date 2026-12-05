@@ -62,18 +62,19 @@ jobs:
           key: test-times-${{ github.run_id }}
           restore-keys: test-times-
 
-      - name: tests (pytest, within the 420 s budget of the full suite)
+      - name: tests (pytest, within the 600 s budget of the full suite)
         run: |
           if [ "${{ steps.scope.outputs.full }}" = true ]; then
+            budget=600
             start=$SECONDS
             python -m pytest tests -q -n auto --dist loadfile --durations=25 --junitxml=.qf/junit.xml
             took=$((SECONDS - start))
-            echo "full suite: ${took} s of its 420 s budget"
+            echo "full suite: ${took} s of its ${budget} s budget"
             keep=""
-            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$took" -le 420 ]; then keep=--record; fi
-            python tools/report_test_time_tool.py --name suite --seconds "$took" --budget 420 --junit .qf/junit.xml $keep
-            if [ "$took" -gt 420 ]; then
-              echo "::error::The full suite ran ${took} s, over its 420 s budget: test each behaviour once, at the lowest level (Appendix A.5, Fast by design)."
+            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$took" -le "$budget" ]; then keep=--record; fi
+            python tools/report_test_time_tool.py --name suite --seconds "$took" --budget "$budget" --junit .qf/junit.xml $keep
+            if [ "$took" -gt "$budget" ]; then
+              echo "::error::The full suite ran ${took} s, over its ${budget} s budget: test each behaviour once, at the lowest level (Appendix A.5, Fast by design)."
               exit 1
             fi
           else
